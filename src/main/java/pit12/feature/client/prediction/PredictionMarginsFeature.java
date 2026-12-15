@@ -28,7 +28,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent.ClientTickEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent.Phase;
-import pit12.runtime.config.BooleanSetting;
+import pit12.feature.client.settings.api.GlobalConfig;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.ConfigChangeListener;
 import pit12.runtime.config.ConfigChangeSet;
@@ -37,8 +37,8 @@ import pit12.runtime.session.ClientSession;
 import pit12.shared.lifecycle.ClientLifecycle;
 
 public final class PredictionMarginsFeature implements ClientLifecycle, ConfigChangeListener {
-    private final ConfigCatalog settings;
-    private final BooleanSetting enabled;
+    private final ConfigCatalog globalConfigs;
+    private final GlobalConfig config;
     private final IntegerSetting[] timerMargins;
     private final IntegerSetting telebowMargin;
     private final ClientSession session;
@@ -51,10 +51,10 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
     private int lastAttempt;
     private boolean started;
 
-    public PredictionMarginsFeature(ConfigCatalog settings, BooleanSetting enabled,
+    public PredictionMarginsFeature(ConfigCatalog globalConfigs, GlobalConfig config,
             ClientSession session, IntegerSetting[] timerMargins, IntegerSetting telebowMargin) {
-        this.settings = settings;
-        this.enabled = enabled;
+        this.globalConfigs = globalConfigs;
+        this.config = config;
         this.timerMargins = timerMargins;
         this.telebowMargin = telebowMargin;
         this.session = session;
@@ -64,7 +64,7 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
     public void start() {
         session.checkThread();
         started = true;
-        settings.addListener(this);
+        globalConfigs.addListener(this);
         session.addListener(sessionChanged);
         schedule();
     }
@@ -73,21 +73,22 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
     public void stop() {
         session.checkThread();
         started = false;
-        settings.removeListener(this);
+        globalConfigs.removeListener(this);
         session.removeListener(sessionChanged);
         cancel();
     }
 
     @Override
     public void onConfigChanged(ConfigChangeSet changes) {
-        if (changes.affects("webui", "auto_prediction_margins"))
+        if (changes.affects(config.id(), config.autoPredictionMargins().id()))
             schedule();
     }
 
     private void schedule() {
         cancel();
         revision = session.revision();
-        if (!started || !enabled.get() || session.connection() == null || session.world() == null)
+        if (!started || !config.autoPredictionMargins().get() || session.connection() == null
+                || session.world() == null)
             return;
         sampleAt = System.nanoTime() + 1_000_000_000L;
         expiresAt = sampleAt + 5_000_000_000L;

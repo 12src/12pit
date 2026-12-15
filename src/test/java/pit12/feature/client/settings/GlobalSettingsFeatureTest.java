@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.webui;
+package pit12.feature.client.settings;
 
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -39,11 +39,12 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import pit12.feature.client.settings.api.GlobalConfig;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.languages.Languages;
 import pit12.shared.concurrent.ClientThread;
 
-public final class WebUiPreferencesTest {
+public final class GlobalSettingsFeatureTest {
     @Rule
     public final TemporaryFolder folder = new TemporaryFolder();
     private final Thread mainThread = Thread.currentThread();
@@ -51,9 +52,9 @@ public final class WebUiPreferencesTest {
     private final ClientThread client =
             new ClientThread(() -> Thread.currentThread() == mainThread, clientTasks::add);
     private final ConfigCatalog catalog = new ConfigCatalog(client);
-    private final WebUiConfig config = new WebUiConfig();
+    private final GlobalConfig config = new GlobalConfig();
     private final Languages language = new Languages(client);
-    private WebUiPreferences preferences;
+    private GlobalSettingsFeature preferences;
 
     @Before
     public void registerConfig() {
@@ -76,9 +77,8 @@ public final class WebUiPreferencesTest {
                 ("{\"schemaVersion\":1,\"favorites\":[\"foo\"],"
                         + "\"settings\":{\"language\":\"unknown-locale\",\"discord_rpc\":true}}")
                         .getBytes(StandardCharsets.UTF_8));
-        preferences = new WebUiPreferences(catalog, config, language, path);
-        preferences.start(() -> {
-        });
+        preferences = new GlobalSettingsFeature(catalog, config, language, path);
+        preferences.start();
         config.discordRpc().set(false);
         awaitClient(preferences::ready);
         assertFalse(config.discordRpc().get());
