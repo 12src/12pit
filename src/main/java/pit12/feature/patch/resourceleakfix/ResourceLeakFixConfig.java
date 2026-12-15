@@ -20,12 +20,12 @@ package pit12.feature.patch.resourceleakfix;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class ResourceLeakFixConfig extends FeatureConfig {
     public ResourceLeakFixConfig() {
-        super("resourceleakfix", source("Resource Leak Fix"), ConfigCategory.PATCH,
+        super("resourceleakfix", source("Resource Leak Fix"), FeatureCategory.PATCH,
                 source("Fixes resource leaks during OptiFine texture loading."));
     }
 }

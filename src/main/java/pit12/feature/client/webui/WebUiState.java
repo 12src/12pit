@@ -32,8 +32,8 @@ import pit12.feature.client.settings.api.GlobalPreferences;
 import pit12.feature.combat.swap.api.SwapBindings;
 import pit12.runtime.config.ChoiceSetting;
 import pit12.runtime.config.ConfigCatalog;
-import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.ConfigOption;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.NumberSetting;
 import pit12.runtime.config.Setting;
@@ -142,16 +142,16 @@ final class WebUiState {
         Map<String, Map<String, Object>> byId = new LinkedHashMap<>();
         for (ConfigOption<?> option : feature.options()) {
             String sectionId = option.section() == null ? null : option.section().id();
-            String groupId = (option.category() == null ? "" : option.category().id()) + "/"
+            String groupId = (option.subcategory() == null ? "" : option.subcategory().id()) + "/"
                     + (sectionId == null ? "" : sectionId);
             Map<String, Object> section = byId.get(groupId);
             if (section == null) {
                 section = object("id", sectionId, "name",
                         option.section() == null ? null : option.section().displayName(),
                         "subcategory",
-                        option.category() == null ? null
-                                : object("id", option.category().id(), "name",
-                                        option.category().displayName()),
+                        option.subcategory() == null ? null
+                                : object("id", option.subcategory().id(), "name",
+                                        option.subcategory().displayName()),
                         "options", new ArrayList<>());
                 byId.put(groupId, section);
                 sections.add(section);
@@ -160,7 +160,7 @@ final class WebUiState {
             List<Object> options = (List<Object>) section.get("options");
             options.add(optionState(option));
         }
-        ConfigCategory category = feature.category();
+        FeatureCategory category = feature.category();
         return object("id", feature.id(), "name", feature.displayName(), "description",
                 feature.description(), "categoryId", category == null ? "" : category.id(),
                 "category", category == null ? "" : category.displayName(), "toggleable",

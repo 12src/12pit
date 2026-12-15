@@ -22,7 +22,7 @@ import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 
@@ -38,7 +38,7 @@ public final class SmartBlockConfig extends FeatureConfig {
     final BooleanSetting lockSlot;
 
     public SmartBlockConfig() {
-        super("smart_block", source("Smart Block"), ConfigCategory.COMBAT,
+        super("smart_block", source("Smart Block"), FeatureCategory.COMBAT,
                 source("Selects a Bullet Time or Bruiser sword from the hotbar while blocking."),
                 true, false);
         section("enchantments", source("Enchantments"));

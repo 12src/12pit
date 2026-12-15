@@ -25,7 +25,7 @@ import java.util.Map;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
 import pit12.runtime.config.ChoiceSetting.Choice;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.HudAnchor;
 import pit12.runtime.config.HudConfig;
@@ -46,9 +46,9 @@ public final class EventListConfig extends FeatureConfig {
     private final Map<EventType, BooleanSetting> shownEvents = new EnumMap<>(EventType.class);
 
     public EventListConfig() {
-        super("eventlist", source("Event List HUD"), ConfigCategory.RENDER,
+        super("eventlist", source("Event List HUD"), FeatureCategory.RENDER,
                 source("Shows upcoming and active Pit events."));
-        category("display", source("Display"));
+        subcategory("display", source("Display"));
         hud = hudConfig("event_list", HudAnchor.TOP_RIGHT, -6, 6, true);
         eventCount = integerSliderSetting("event_count", source("Event count"),
                 source("Number of event rows shown."), 6, 1, 20, 1);
@@ -64,7 +64,7 @@ public final class EventListConfig extends FeatureConfig {
                 source("Countdowns turn into Preparing or Active when they end."), 0,
                 new Choice(0, source("Countdown")), new Choice(1, source("Local time (24-hour)")),
                 new Choice(2, source("Countdown and local time")));
-        category("filter", source("Filter"));
+        subcategory("filter", source("Filter"));
         section("major_events", source("Major events"));
         showMajorEvents = booleanSetting("show_major_events", source("Show major events"),
                 source("Shows major events in the list."), true);
@@ -83,7 +83,7 @@ public final class EventListConfig extends FeatureConfig {
                         source("Shows this event in the list."), true));
             }
         }
-        category("source", source("Source"));
+        subcategory("source", source("Source"));
         endpoint = stringSetting("endpoint", source("Endpoint"),
                 source("Event feed URL. Leave blank to use 12pit's service."), "");
     }

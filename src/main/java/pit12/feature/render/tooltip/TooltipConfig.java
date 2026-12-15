@@ -21,7 +21,7 @@ package pit12.feature.render.tooltip;
 import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class TooltipConfig extends FeatureConfig {
@@ -30,7 +30,7 @@ public final class TooltipConfig extends FeatureConfig {
     private final BooleanSetting keepAboveHearts;
 
     public TooltipConfig() {
-        super("tooltip", source("Enhanced Held Item Tooltip"), ConfigCategory.RENDER,
+        super("tooltip", source("Enhanced Held Item Tooltip"), FeatureCategory.RENDER,
                 source("Changes the text and position of the held item tooltip."));
         showEnchantments = booleanSetting("show_enchantments",
                 source("Show enchantments instead of item name"),

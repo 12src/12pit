@@ -22,7 +22,7 @@ import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.languages.Languages;
 
-public enum ConfigCategory {
+public enum FeatureCategory {
     COMBAT("combat", source("Combat")),
     RENDER("render", source("Render")),
     PROVIDER("provider", source("Provider")),
@@ -33,7 +33,7 @@ public enum ConfigCategory {
     private final String originalDisplayName;
     private String displayName;
 
-    ConfigCategory(String id, String displayName) {
+    FeatureCategory(String id, String displayName) {
         this.id = id;
         originalDisplayName = displayName;
         this.displayName = displayName;

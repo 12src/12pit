@@ -22,7 +22,7 @@ import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.config.KeybindSetting;
@@ -62,9 +62,9 @@ public final class SwapConfig extends FeatureConfig {
     final IntegerSetting pantsRestoreThreshold;
 
     public SwapConfig() {
-        super("swap", source("Swap"), ConfigCategory.COMBAT,
+        super("swap", source("Swap"), FeatureCategory.COMBAT,
                 source("Swaps armor and hotbar items manually or automatically."));
-        category("general", source("General"));
+        subcategory("general", source("General"));
         rightClick = booleanSetting("right_click", source("Right click swap"),
                 source("Right-click held armor to replace the armor in its slot."), true);
         randomClickTiming = booleanSetting("random_click_timing", source("Random click timing"),
@@ -97,7 +97,7 @@ public final class SwapConfig extends FeatureConfig {
         preferEmpty = booleanSetting("prefer_empty_hotbar", source("Prefer empty hotbar slot"),
                 source("Uses the first empty hotbar slot for transfers, or the selected transfer slot if the hotbar is full."),
                 true);
-        category("bindings", source("Bindings"));
+        subcategory("bindings", source("Bindings"));
         unequipKey = keybindSetting("unequip_all_key", source("Unequip all"),
                 source("Moves worn armor into free inventory slots."), 0);
         bindingDelay = integerSliderSetting("binding_delay", source("Binding delay (ticks)"),
@@ -106,7 +106,7 @@ public final class SwapConfig extends FeatureConfig {
                 source("Confirms changes to your swap bindings in chat."), true);
         highlight = booleanSetting("highlight_bindings", source("Show binding keys"),
                 source("Shows keys on bound items outside their target slots."), true);
-        category("automatic_swap", source("Automatic swap"));
+        subcategory("automatic_swap", source("Automatic swap"));
         autoSwap = booleanSetting("auto_swap", source("Automatic swap"),
                 source("Swaps gear in response to poison or low health."), false);
         autoSwapMessages = booleanSetting("auto_swap_messages", source("Automatic swap messages"),

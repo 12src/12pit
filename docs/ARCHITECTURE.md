@@ -10,6 +10,8 @@ Ordinary features live under `feature.combat`, `feature.render`, `feature.misc`,
 
 Client services and providers have no master switch.
 
+`FeatureCategory` groups features in the settings interface. It does not determine module dependencies. For example, Denick appears under Provider but lives in `feature.client`. Within a feature, options can be grouped into subcategories and sections.
+
 `runtime` owns shared services and basic live state, such as the client session, the arrow tracker, the config catalog, and the HUD registry. It does not own configurable feature rules.
 
 `shared` contains utilities and interfaces for threading, listeners, rendering, file writing. The live game state should be kept in `runtime` or `feature`, but not in `shared`.

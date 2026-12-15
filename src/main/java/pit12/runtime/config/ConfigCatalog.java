@@ -69,7 +69,7 @@ public final class ConfigCatalog {
 
     public void localize(Languages language) {
         client.check();
-        for (ConfigCategory category : ConfigCategory.values()) {
+        for (FeatureCategory category : FeatureCategory.values()) {
             category.localize(language);
         }
         for (FeatureConfig feature : features) {

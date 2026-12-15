@@ -21,7 +21,7 @@ package pit12.feature.misc.autofish;
 import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 
@@ -35,7 +35,7 @@ public final class AutoFishConfig extends FeatureConfig {
     final IntegerSetting missHookChance;
 
     public AutoFishConfig() {
-        super("autofish", source("Auto Fish"), ConfigCategory.MISC,
+        super("autofish", source("Auto Fish"), FeatureCategory.MISC,
                 source("Automatically reels in fish and can cast again."));
         section("general", source("General"));
         autoRecast = booleanSetting("auto_recast", source("Auto recast"),
