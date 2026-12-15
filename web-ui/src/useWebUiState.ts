@@ -397,7 +397,7 @@ export function useWebUiState() {
     return results
   }
 
-  function setting(
+  function updateSetting(
     featureId: string,
     settingId: string,
     value: boolean | number | string,
@@ -505,7 +505,7 @@ export function useWebUiState() {
     features,
     favorites,
     toggleFavorite,
-    setting,
+    updateSetting,
     profileAction,
     hideLanguageHint,
     updateRelations,

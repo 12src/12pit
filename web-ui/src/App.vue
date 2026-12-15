@@ -41,7 +41,7 @@ const {
   features,
   favorites,
   toggleFavorite,
-  setting,
+  updateSetting,
   profileAction,
   hideLanguageHint,
   updateRelations,
@@ -74,7 +74,7 @@ const state = computed(() => (contentReady.value ? loadedState.value : null))
 
 const { capturing, startCapture, cancelCapture } = useKeyCapture(
   pending,
-  setting,
+  updateSetting,
   reportError,
 )
 const page = ref<'features' | 'relations' | 'profiles' | 'settings'>('features')
@@ -291,7 +291,7 @@ function closeTransfer() {
             @open="openFeature"
             @back="selectPage('features')"
             @favorite="toggleFavorite"
-            @change="setting"
+            @change="updateSetting"
             @capture="startCapture"
             @cancel="cancelCapture"
           />
@@ -312,7 +312,7 @@ function closeTransfer() {
             :capturing="capturing"
             @reset="resetProfile"
             @transfer="openTransfer"
-            @change="setting"
+            @change="updateSetting"
             @capture="startCapture"
             @cancel="cancelCapture"
             @language-opened="requestedLanguage = null"

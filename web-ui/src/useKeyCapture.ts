@@ -21,7 +21,7 @@ import { t } from './languages'
 
 export function useKeyCapture(
   busy: Readonly<Ref<boolean>>,
-  setting: (featureId: string, settingId: string, value: string) => void,
+  updateSetting: (featureId: string, settingId: string, value: string) => void,
   reportError: (cause: unknown) => void,
 ) {
   const capturing = ref<{ featureId: string; settingId: string } | null>(null)
@@ -111,7 +111,7 @@ export function useKeyCapture(
   function saveKey(name: string) {
     const target = capturing.value!
     cancelCapture()
-    setting(target.featureId, target.settingId, name)
+    updateSetting(target.featureId, target.settingId, name)
   }
 
   function keyName(code: string): string | null {
