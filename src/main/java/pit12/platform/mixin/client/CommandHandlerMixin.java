@@ -19,18 +19,30 @@
 package pit12.platform.mixin.client;
 
 import java.util.List;
+import java.util.Set;
 import net.minecraft.command.CommandHandler;
 import net.minecraft.command.ICommand;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.BlockPos;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pit12.platform.forge.ForgeCommandAdapter;
 
 @Mixin(CommandHandler.class)
-public abstract class CommandHandlerMixin {
+public abstract class CommandHandlerMixin implements ForgeCommandAdapter.CommandSetBinding {
+    @Shadow
+    @Final
+    private Set<ICommand> commandSet;
+
+    @Override
+    public void pit12$removeCommand(ICommand command) {
+        commandSet.remove(command);
+    }
+
     @Inject(method = "getTabCompletionOptions", at = @At("RETURN"))
     private void pit12$hideCommandAliases(ICommandSender sender, String input, BlockPos position,
             CallbackInfoReturnable<List<String>> cir) {
