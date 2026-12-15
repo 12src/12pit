@@ -39,6 +39,7 @@ public final class ConfigCatalog {
     private final List<ConfigChangeListener> listeners = new ArrayList<>();
     private boolean frozen;
     private long revision;
+    private List<ConfigChangeSet.Change> pendingChanges;
     private final ClientThread client;
 
     public ConfigCatalog(ClientThread client) {
@@ -166,6 +167,25 @@ public final class ConfigCatalog {
         return new ConfigSnapshot(values);
     }
 
+    /** Direct edits take effect immediately. Notify listeners once, even if a later edit fails. */
+    public void batchChanges(Runnable edits) {
+        client.check();
+        if (pendingChanges != null) {
+            edits.run();
+            return;
+        }
+        List<ConfigChangeSet.Change> changes = new ArrayList<>();
+        pendingChanges = changes;
+        try {
+            edits.run();
+        } finally {
+            pendingChanges = null;
+            if (!changes.isEmpty()) {
+                notifyListeners(changes);
+            }
+        }
+    }
+
     /** A bad value cancels the whole update. Missing values go back to defaults. */
     public void apply(ConfigSnapshot snapshot) {
         client.check();
@@ -192,15 +212,25 @@ public final class ConfigCatalog {
         for (Map.Entry<Setting<?>, Object> candidateEntry : candidates.entrySet()) {
             candidateEntry.getKey().applyValidated(candidateEntry.getValue());
         }
-        notifyListeners(new ConfigChangeSet(++revision, changes));
+        notifyListeners(changes);
     }
 
     private void onSettingChanged(Setting<?> setting) {
-        notifyListeners(new ConfigChangeSet(++revision, Collections.singletonList(
-                new ConfigChangeSet.Change(settingOwners.get(setting).id(), setting.id()))));
+        ConfigChangeSet.Change change =
+                new ConfigChangeSet.Change(settingOwners.get(setting).id(), setting.id());
+        if (pendingChanges != null) {
+            pendingChanges.add(change);
+        } else {
+            notifyListeners(Collections.singletonList(change));
+        }
     }
 
-    private void notifyListeners(ConfigChangeSet changeSet) {
+    private void notifyListeners(List<ConfigChangeSet.Change> changes) {
+        if (pendingChanges != null) {
+            pendingChanges.addAll(changes);
+            return;
+        }
+        ConfigChangeSet changeSet = new ConfigChangeSet(++revision, changes);
         ConfigChangeListener[] listenerSnapshot = listeners.toArray(new ConfigChangeListener[0]);
         for (ConfigChangeListener listener : listenerSnapshot) {
             try {

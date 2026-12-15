@@ -16,10 +16,10 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.prediction;
+package pit12.feature.client.latency;
 
-import pit12.feature.client.prediction.PredictionMarginsFeature.Probe;
+import pit12.feature.client.latency.LatencyProbeFeature.Probe;
 
-public interface PredictionProbeBinding {
-    void bindPredictionProbe(Probe probe);
+public interface LatencyProbeBinding {
+    void bindLatencyProbe(Probe probe);
 }

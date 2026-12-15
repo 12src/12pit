@@ -45,7 +45,6 @@ import pit12.runtime.arrow.ArrowTracker;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.ConfigChangeListener;
 import pit12.runtime.config.ConfigChangeSet;
-import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.pit.PitContext;
 import pit12.runtime.pit.PitSnapshot;
 import pit12.runtime.pit.SpawnState;
@@ -115,11 +114,6 @@ public final class TimerTrackingFeature extends DemandLifecycle
         record(TimerKind.JUMP_BOOST, player, until);
         if (accepts(player, TimerKind.JUMP_BOOST))
             jumpBoost.trackJumps(player, until);
-    }
-
-    public IntegerSetting[] automaticMargins() {
-        return new IntegerSetting[] {settings.pinHitWindow, settings.venomHitWindow,
-                settings.jumpBoostGrace};
     }
 
     @Override
