@@ -37,7 +37,7 @@ public final class ConfigCatalog {
     private final Map<String, FeatureConfig> featuresById = new LinkedHashMap<>();
     private final Map<Setting<?>, FeatureConfig> settingOwners = new IdentityHashMap<>();
     private final List<ConfigChangeListener> listeners = new ArrayList<>();
-    private boolean frozen;
+    private boolean registrationFinished;
     private long revision;
     private List<ConfigChangeSet.Change> pendingChanges;
     private final ClientThread client;
@@ -52,8 +52,8 @@ public final class ConfigCatalog {
 
     public void register(FeatureConfig feature) {
         client.check();
-        if (frozen) {
-            throw new IllegalStateException("Config catalog is frozen");
+        if (registrationFinished) {
+            throw new IllegalStateException("Config registration is closed");
         }
         if (featuresById.containsKey(feature.id())) {
             throw new IllegalArgumentException("Duplicate feature id: " + feature.id());
@@ -77,9 +77,9 @@ public final class ConfigCatalog {
         }
     }
 
-    public void freeze() {
+    public void finishRegistration() {
         client.check();
-        frozen = true;
+        registrationFinished = true;
     }
 
     public List<FeatureConfig> features() {

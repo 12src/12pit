@@ -59,7 +59,7 @@ public final class GlobalSettingsFeatureTest {
     @Before
     public void registerConfig() {
         catalog.register(config);
-        catalog.freeze();
+        catalog.finishRegistration();
     }
 
     @After

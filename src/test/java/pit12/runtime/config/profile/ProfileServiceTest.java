@@ -71,7 +71,7 @@ public final class ProfileServiceTest {
     @Before
     public void loadProfiles() throws InterruptedException {
         catalog.register(config);
-        catalog.freeze();
+        catalog.finishRegistration();
         store.loaded = new LoadedProfiles(
                 Arrays.asList(savedProfile(firstId, "First", 0, 2),
                         savedProfile(secondId, "Second", 1, 8)),
