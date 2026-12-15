@@ -31,6 +31,10 @@ public final class IntegerSetting extends NumberSetting<Integer> {
                 StorageType.INTEGER, minimum, maximum, step, 0);
     }
 
+    public void setClamped(int value) {
+        set(Math.max(minimum(), Math.min(maximum(), value)));
+    }
+
     public int minimum() {
         return (int) minimumValue();
     }

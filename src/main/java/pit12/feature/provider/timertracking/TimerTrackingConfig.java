@@ -67,4 +67,11 @@ public final class TimerTrackingConfig extends FeatureConfig {
                 source("Time after a Jump Boost timer starts before low jumps can clear it."), 250,
                 0, 1000, 25);
     }
+
+    public void applyLatency(int roundTripMillis) {
+        int margin = roundTripMillis / 2;
+        pinHitWindow.setClamped(margin);
+        venomHitWindow.setClamped(margin);
+        jumpBoostGrace.setClamped(margin);
+    }
 }
