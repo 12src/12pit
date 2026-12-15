@@ -20,12 +20,12 @@ package pit12.feature.combat.enhancedmlb;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class EnhancedMlbConfig extends FeatureConfig {
     public EnhancedMlbConfig() {
-        super("enhanced_mlb", source("Enhanced MLB"), ConfigCategory.COMBAT,
+        super("enhanced_mlb", source("Enhanced MLB"), FeatureCategory.COMBAT,
                 source("Delays an early Mega Longbow release until the bow can fire."), true,
                 false);
     }

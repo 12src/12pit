@@ -23,7 +23,7 @@ import static pit12.runtime.languages.Languages.source;
 import pit12.feature.provider.timertracking.api.TimerTracking;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.item.PitEnchantmentFormat;
@@ -45,7 +45,7 @@ public final class NametagConfig extends FeatureConfig {
     private final IntegerSetting upwardOffset;
 
     public NametagConfig() {
-        super("nametag", source("Nametags"), ConfigCategory.RENDER,
+        super("nametag", source("Nametags"), FeatureCategory.RENDER,
                 source("Changes the text and visibility of player nametags."));
         section("names", "Denick");
         nickMarker = booleanSetting("nick_marker", source("Show nick marker"),

@@ -23,7 +23,7 @@ import static pit12.runtime.languages.Languages.source;
 import org.lwjgl.input.Keyboard;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.config.KeybindSetting;
@@ -48,9 +48,9 @@ public final class AutoClickerConfig extends FeatureConfig {
     private final IntegerSetting cakeCpsMax;
 
     public AutoClickerConfig() {
-        super("autoclicker", source("Auto Clicker"), ConfigCategory.COMBAT,
+        super("autoclicker", source("Auto Clicker"), FeatureCategory.COMBAT,
                 source("Clicks the left and right mouse buttons automatically."), true, false);
-        category("left", source("Left click"));
+        subcategory("left", source("Left click"));
         leftClick = booleanSetting("left_click", source("Enabled"),
                 source("Clicks the left mouse button automatically."), true);
         leftWeaponsOnly = booleanSetting("left_weapons_only", source("Weapons only"),
@@ -63,7 +63,7 @@ public final class AutoClickerConfig extends FeatureConfig {
                 source("The highest target click rate."), 12, 1, 20, 1);
         leftToggleKey = keybindSetting("left_toggle_key", source("Toggle key"),
                 source("Toggles left click automation."), Keyboard.KEY_NONE);
-        category("right", source("Right click"));
+        subcategory("right", source("Right click"));
         rightClick = booleanSetting("right_click", source("Enabled"),
                 source("Clicks the right mouse button automatically."), false);
         rightBlocksOnly = booleanSetting("right_blocks_only", source("Blocks only"),
@@ -76,7 +76,7 @@ public final class AutoClickerConfig extends FeatureConfig {
                 source("The highest target click rate."), 12, 1, 20, 1);
         rightToggleKey = keybindSetting("right_toggle_key", source("Toggle key"),
                 source("Toggles right click automation."), Keyboard.KEY_NONE);
-        category("cake", source("Cake"));
+        subcategory("cake", source("Cake"));
         cakeClick = booleanSetting("cake_click", source("Enabled"),
                 source("Clicks cakes while looking at them."), false);
         cakeMode = choiceSetting("cake_click_mode", source("Click button"),

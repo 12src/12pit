@@ -21,8 +21,8 @@ package pit12.feature.render.freecam;
 import static pit12.runtime.languages.Languages.source;
 
 import org.lwjgl.input.Keyboard;
-import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.DoubleSetting;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.KeybindSetting;
 
@@ -31,7 +31,7 @@ public final class FreeCameraConfig extends FeatureConfig {
     private final KeybindSetting toggleKey;
 
     public FreeCameraConfig() {
-        super("freecam", source("Free Camera"), ConfigCategory.RENDER,
+        super("freecam", source("Free Camera"), FeatureCategory.RENDER,
                 source("Lets you move the camera without moving your character."), true, false);
         speed = doubleSliderSetting("speed", source("Camera speed"),
                 source("Blocks per tick. Hold sprint to move twice as fast."), 0.5, 0.1, 2.0, 0.05);

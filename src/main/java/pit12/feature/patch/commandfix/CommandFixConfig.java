@@ -20,12 +20,12 @@ package pit12.feature.patch.commandfix;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class CommandFixConfig extends FeatureConfig {
     public CommandFixConfig() {
-        super("commandfix", source("Command Fix"), ConfigCategory.PATCH,
+        super("commandfix", source("Command Fix"), FeatureCategory.PATCH,
                 source("Requires a leading slash for client commands."));
     }
 }

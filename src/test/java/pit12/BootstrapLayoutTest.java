@@ -40,7 +40,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.Test;
 import pit12.feature.client.settings.api.GlobalConfig;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.shared.lifecycle.ClientLifecycle;
 
@@ -83,7 +83,7 @@ public final class BootstrapLayoutTest {
         while (declarations.find()) {
             String name = declarations.group(2);
             String body = code.substring(declarations.end(), bodyEnd(code, declarations.end() - 1));
-            ConfigCategory category = null;
+            FeatureCategory category = null;
             Matcher config = configConstructor.matcher(body);
             boolean hasConfig = config.find();
             if (hasConfig) {
@@ -261,7 +261,7 @@ public final class BootstrapLayoutTest {
         Comparator<String> order = Comparator
                 .comparingInt((String name) -> registrations.get(name).providesDependency ? 0 : 1)
                 .thenComparingInt(name -> {
-                    ConfigCategory category = registrations.get(name).category;
+                    FeatureCategory category = registrations.get(name).category;
                     return category == null ? -1 : category.ordinal();
                 }).thenComparing(Comparator.naturalOrder());
         Set<String> remaining = new HashSet<>(registrations.keySet());
@@ -347,10 +347,10 @@ public final class BootstrapLayoutTest {
 
     private static final class Registration {
         private final boolean providesDependency;
-        private final ConfigCategory category;
+        private final FeatureCategory category;
         private final List<String> catalogs;
 
-        private Registration(boolean providesDependency, ConfigCategory category,
+        private Registration(boolean providesDependency, FeatureCategory category,
                 List<String> catalogs) {
             this.providesDependency = providesDependency;
             this.category = category;

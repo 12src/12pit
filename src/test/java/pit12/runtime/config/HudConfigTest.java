@@ -69,7 +69,7 @@ public final class HudConfigTest {
         final HudConfig hud = hudConfig("hud", HudAnchor.TOP_LEFT, 10, 20, false);
 
         StubHudConfig() {
-            super("foo", "Foo", ConfigCategory.RENDER, "");
+            super("foo", "Foo", FeatureCategory.RENDER, "");
         }
 
         ChoiceSetting anchorSetting() {

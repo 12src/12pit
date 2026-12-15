@@ -24,7 +24,7 @@ import pit12.feature.client.relation.api.Relation;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
 import pit12.runtime.config.ColorSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.item.PitEnchantment;
@@ -47,9 +47,9 @@ public final class PlayerEspConfig extends FeatureConfig {
     private final IntegerSetting fadeFarDistance;
 
     public PlayerEspConfig() {
-        super("playeresp", source("Player ESP"), ConfigCategory.RENDER,
+        super("playeresp", source("Player ESP"), FeatureCategory.RENDER,
                 source("Shows colored boxes around loaded players through blocks."));
-        category("general", source("General"));
+        subcategory("general", source("General"));
         priority = choiceSetting("priority", source("Color priority"),
                 source("Mixed blends both colors, including their opacity."), 0,
                 new ChoiceSetting.Choice(0, source("Relations")),
@@ -64,7 +64,7 @@ public final class PlayerEspConfig extends FeatureConfig {
         fadeFarDistance =
                 integerSliderSetting("fade_far_distance", source("Full color distance (blocks)"),
                         source("Uses full color at or above the larger distance."), 10, 0, 20, 1);
-        category("relations", source("Relations"));
+        subcategory("relations", source("Relations"));
         section("friends", source("Friends"));
         showFriend = booleanSetting("show_friend", source("Show friends"), source("Marks friends."),
                 true);
@@ -80,7 +80,7 @@ public final class PlayerEspConfig extends FeatureConfig {
                 source("Marks players outside the friend and enemy lists."), false);
         otherColor = colorPickerSetting("other_color", source("Other player color"),
                 source("Color and opacity of boxes around other players."), 0xC0FFFFFF);
-        category("equipment", source("Equipment"));
+        subcategory("equipment", source("Equipment"));
         section("venom", "Venom");
         showVenom = booleanSetting("show_venom", source("Show Venom"),
                 source("Marks players wearing Venom leggings."), true);

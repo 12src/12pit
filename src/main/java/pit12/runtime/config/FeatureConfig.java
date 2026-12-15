@@ -29,13 +29,13 @@ import pit12.runtime.languages.Languages;
 
 public abstract class FeatureConfig {
     protected enum HudGroup {
-        AUTO, CATEGORY, SECTION
+        AUTO, SUBCATEGORY, SECTION
     }
 
     private final String id;
     private final String originalDisplayName;
     private String displayName;
-    private final ConfigCategory category;
+    private final FeatureCategory category;
     private final String originalDescription;
     private String description;
     private final BooleanSetting enabled;
@@ -44,22 +44,22 @@ public abstract class FeatureConfig {
     private final List<Setting<?>> settingsView = Collections.unmodifiableList(settings);
     private final List<ConfigOption<?>> optionsView = Collections.unmodifiableList(options);
     private final Set<String> settingIds = new HashSet<>();
-    private ConfigGroup currentCategory;
+    private ConfigGroup currentSubcategory;
     private ConfigGroup currentSection;
-    private boolean hasCategories;
+    private boolean hasSubcategories;
     private final List<Runnable> hudGroups = new ArrayList<>();
 
-    protected FeatureConfig(String id, String displayName, ConfigCategory category,
+    protected FeatureConfig(String id, String displayName, FeatureCategory category,
             String description) {
         this(id, displayName, category, description, true);
     }
 
-    protected FeatureConfig(String id, String displayName, ConfigCategory category,
+    protected FeatureConfig(String id, String displayName, FeatureCategory category,
             String description, boolean toggleable) {
         this(id, displayName, category, description, toggleable, true);
     }
 
-    protected FeatureConfig(String id, String displayName, ConfigCategory category,
+    protected FeatureConfig(String id, String displayName, FeatureCategory category,
             String description, boolean toggleable, boolean defaultEnabled) {
         this.id = ConfigNames.requireStableId(id, "feature id");
         originalDisplayName = displayName;
@@ -145,13 +145,13 @@ public abstract class FeatureConfig {
         return setting;
     }
 
-    protected final void category(String id, String displayName) {
-        category(id, displayName, true);
+    protected final void subcategory(String id, String displayName) {
+        subcategory(id, displayName, true);
     }
 
-    protected final void category(String id, String displayName, boolean translatable) {
-        hasCategories = true;
-        currentCategory = new ConfigGroup(id, displayName, translatable);
+    protected final void subcategory(String id, String displayName, boolean translatable) {
+        hasSubcategories = true;
+        currentSubcategory = new ConfigGroup(id, displayName, translatable);
         currentSection = null;
     }
 
@@ -198,10 +198,10 @@ public abstract class FeatureConfig {
         register(anchor, ConfigOption.Kind.CHOICE);
         int lastOption = options.size();
         ConfigGroup group = new ConfigGroup(id + ".hud", groupName == null ? "HUD" : groupName);
-        ConfigGroup parent = currentCategory;
+        ConfigGroup parent = currentSubcategory;
         hudGroups.add(() -> {
-            boolean topLevel =
-                    grouping == HudGroup.CATEGORY || grouping == HudGroup.AUTO && hasCategories;
+            boolean topLevel = grouping == HudGroup.SUBCATEGORY
+                    || grouping == HudGroup.AUTO && hasSubcategories;
             for (int index = firstOption; index < lastOption; index++) {
                 options.get(index).group(topLevel ? group : parent, topLevel ? null : group);
             }
@@ -259,7 +259,7 @@ public abstract class FeatureConfig {
     }
 
     void completeHudGroups() {
-        // A settings category may come after the HUD, so decide where it goes later.
+        // A subcategory may come after the HUD, so decide where it goes later.
         for (Runnable group : hudGroups) {
             group.run();
         }
@@ -273,7 +273,8 @@ public abstract class FeatureConfig {
         }
         settings.add(setting);
         if (optionKind != null) {
-            options.add(new ConfigOption<>(setting, optionKind, currentCategory, currentSection));
+            options.add(
+                    new ConfigOption<>(setting, optionKind, currentSubcategory, currentSection));
         }
     }
 
@@ -284,8 +285,8 @@ public abstract class FeatureConfig {
             setting.localize(language);
         }
         for (ConfigOption<?> option : options) {
-            if (option.category() != null) {
-                option.category().localize(language);
+            if (option.subcategory() != null) {
+                option.subcategory().localize(language);
             }
             if (option.section() != null) {
                 option.section().localize(language);
@@ -306,7 +307,7 @@ public abstract class FeatureConfig {
     }
 
     /** Returns null for global settings. */
-    public final ConfigCategory category() {
+    public final FeatureCategory category() {
         return category;
     }
 

@@ -22,7 +22,7 @@ import static pit12.runtime.languages.Languages.source;
 
 import org.lwjgl.input.Keyboard;
 import pit12.runtime.config.BooleanSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.KeybindSetting;
 
@@ -31,7 +31,7 @@ public final class ChatMacroConfig extends FeatureConfig {
     final KeybindSetting spawnKey;
 
     public ChatMacroConfig() {
-        super("chatmacro", source("Chat Macro"), ConfigCategory.MISC,
+        super("chatmacro", source("Chat Macro"), FeatureCategory.MISC,
                 source("Sends chat messages with key bindings."), false);
         blockInputs = booleanSetting("block_inputs", source("Block inputs"),
                 source("Blocks input for one tick before sending a macro."), true);

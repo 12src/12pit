@@ -27,7 +27,7 @@ import pit12.feature.provider.timertracking.api.TimerKind;
 import pit12.feature.render.timers.TimersHud.TimerType;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ColorSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.HudAnchor;
 import pit12.runtime.config.HudConfig;
@@ -66,14 +66,15 @@ public final class TimersConfig extends FeatureConfig {
     public final HudConfig hud;
 
     public TimersConfig() {
-        super("debufftimers", source("Timers HUD"), ConfigCategory.RENDER,
+        super("debufftimers", source("Timers HUD"), FeatureCategory.RENDER,
                 source("Shows the estimated time left on Pit effects and cooldowns."));
-        hud = hudConfig("debuff_timers", HudAnchor.TOP_RIGHT, 6, 6, true, HudGroup.CATEGORY, "HUD");
+        hud = hudConfig("debuff_timers", HudAnchor.TOP_RIGHT, 6, 6, true, HudGroup.SUBCATEGORY,
+                "HUD");
         for (TimerType type : TimerType.values()) {
             hudGroups.put(type, hudGroupConfig("debuff_timers", type.id,
                     TextCodes.strip(type.title), hud, type.ordinal() * 40));
         }
-        category("display", source("Display"));
+        subcategory("display", source("Display"));
         showGroupNames = booleanSetting("show_group_names", source("Show group names"),
                 source("Shows the name above each timer group."), true);
         ownColor = colorPickerSetting("own_color", source("Own color"),
@@ -84,7 +85,7 @@ public final class TimersConfig extends FeatureConfig {
                 source("Color and opacity of enemies' countdowns."), 0xFFFF5555);
         otherColor = colorPickerSetting("other_color", source("Other player color"),
                 source("Color and opacity of other players' countdowns."), 0xFFFFFFFF);
-        category("debuffs", source("Debuffs"));
+        subcategory("debuffs", source("Debuffs"));
         section("pin", "Pin");
         pinEnabled = booleanSetting("pin_enabled", source("Enabled"),
                 source("Shows estimated Pin durations."), true);
@@ -110,7 +111,7 @@ public final class TimersConfig extends FeatureConfig {
                 source("Shows enemies' Venom timers."), true);
         venomOthers = booleanSetting("venom_others", source("Others"),
                 source("Shows other players' Venom timers."), true);
-        category("buffs", source("Buffs"));
+        subcategory("buffs", source("Buffs"));
         section("jump_boost", "Jump Boost");
         jumpBoostEnabled = booleanSetting("jump_boost_enabled", source("Enabled"),
                 source("Shows estimated Jump Boost IV durations."), true);
@@ -122,7 +123,7 @@ public final class TimersConfig extends FeatureConfig {
                 source("Shows enemies' Jump Boost timers."), true);
         jumpBoostOthers = booleanSetting("jump_boost_others", source("Others"),
                 source("Shows other players' Jump Boost timers."), true);
-        category("cooldowns", source("Cooldowns"));
+        subcategory("cooldowns", source("Cooldowns"));
         section("telebow", "Telebow");
         telebowEnabled = booleanSetting("telebow_enabled", source("Enabled"),
                 source("Shows estimated Telebow cooldowns."), true);

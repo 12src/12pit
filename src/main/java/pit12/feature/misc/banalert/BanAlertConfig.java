@@ -20,12 +20,12 @@ package pit12.feature.misc.banalert;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class BanAlertConfig extends FeatureConfig {
     public BanAlertConfig() {
-        super("ban_alert", source("Ban Alerts"), ConfigCategory.MISC,
+        super("ban_alert", source("Ban Alerts"), FeatureCategory.MISC,
                 source("Shows players who may have been banned."));
     }
 }

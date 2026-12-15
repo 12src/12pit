@@ -24,7 +24,7 @@ import static pit12.runtime.config.HudAnchor.TOP_LEFT;
 import java.util.Collections;
 import org.junit.Before;
 import org.junit.Test;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.HudConfig;
 import pit12.runtime.config.HudPlacement;
@@ -88,7 +88,7 @@ public final class HudEditorHistoryTest {
         private final HudConfig config = hudConfig("hud", TOP_LEFT, 0, 0, false);
 
         StubHud() {
-            super("foo", "Foo", ConfigCategory.RENDER, "");
+            super("foo", "Foo", FeatureCategory.RENDER, "");
         }
 
         @Override

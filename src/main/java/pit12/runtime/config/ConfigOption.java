@@ -25,13 +25,13 @@ public final class ConfigOption<T> {
 
     private final Setting<T> setting;
     private final Kind kind;
-    private ConfigGroup category;
+    private ConfigGroup subcategory;
     private ConfigGroup section;
 
-    ConfigOption(Setting<T> setting, Kind kind, ConfigGroup category, ConfigGroup section) {
+    ConfigOption(Setting<T> setting, Kind kind, ConfigGroup subcategory, ConfigGroup section) {
         this.setting = setting;
         this.kind = kind;
-        this.category = category;
+        this.subcategory = subcategory;
         this.section = section;
     }
 
@@ -43,13 +43,13 @@ public final class ConfigOption<T> {
         return kind;
     }
 
-    void group(ConfigGroup category, ConfigGroup section) {
-        this.category = category;
+    void group(ConfigGroup subcategory, ConfigGroup section) {
+        this.subcategory = subcategory;
         this.section = section;
     }
 
-    public ConfigGroup category() {
-        return category;
+    public ConfigGroup subcategory() {
+        return subcategory;
     }
 
     public ConfigGroup section() {
