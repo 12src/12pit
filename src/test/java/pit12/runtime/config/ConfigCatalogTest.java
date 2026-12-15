@@ -43,7 +43,7 @@ public final class ConfigCatalogTest {
     public void registerConfigs() {
         catalog.register(first);
         catalog.register(second);
-        catalog.freeze();
+        catalog.finishRegistration();
     }
 
     @Test
