@@ -25,6 +25,7 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.EnumChatFormatting;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import pit12.feature.client.webui.api.WebUi;
 import pit12.runtime.hud.HudRenderer;
 import pit12.runtime.languages.Languages;
 import pit12.shared.input.Keybind;
@@ -37,7 +38,7 @@ final class HudEditorScreen extends GuiScreen {
     private final GuiScreen parent;
     private final Languages language;
     private final IntSupplier interfaceKey;
-    private final Runnable webUiOpener;
+    private final WebUi webUi;
     private final HudRenderer renderer = new HudRenderer();
     private final UiRenderState renderState = new UiRenderState();
     private String[] tips;
@@ -46,12 +47,12 @@ final class HudEditorScreen extends GuiScreen {
     private boolean previousRepeatEvents;
 
     HudEditorScreen(HudEditorController controller, GuiScreen parent, Languages language,
-            IntSupplier interfaceKey, Runnable webUiOpener) {
+            IntSupplier interfaceKey, WebUi webUi) {
         this.controller = controller;
         this.parent = parent;
         this.language = language;
         this.interfaceKey = interfaceKey;
-        this.webUiOpener = webUiOpener;
+        this.webUi = webUi;
     }
 
     boolean belongsTo(HudEditorController candidate) {
@@ -78,10 +79,11 @@ final class HudEditorScreen extends GuiScreen {
                 language.translate("Ctrl+Z to undo. Ctrl+Y to redo."),
                 language.translate("R to restore selection. Shift+R to restore all."),
                 language.translate("Hold Space to preview.")};
-        if (interfaceKey.getAsInt() != Keyboard.KEY_NONE) {
+        int key = interfaceKey.getAsInt();
+        if (webUi.available() && key != Keyboard.KEY_NONE) {
             interfaceTips = new String[] {EnumChatFormatting.BOLD + language.format(
                     "Press {0} to open the configuration interface (no HUD selected).",
-                    Keybind.name(interfaceKey.getAsInt()))};
+                    Keybind.name(key))};
         } else {
             interfaceTips = new String[0];
         }
@@ -204,7 +206,7 @@ final class HudEditorScreen extends GuiScreen {
         if (!controller.hasSelection() && !controller.busy()
                 && Keybind.matches(interfaceKey.getAsInt(), keyCode) && !Keyboard.isRepeatEvent()) {
             mc.displayGuiScreen(parent);
-            webUiOpener.run();
+            webUi.open();
         } else if (isCtrlKeyDown() && keyCode == Keyboard.KEY_Z) {
             controller.undo();
         } else if (isCtrlKeyDown() && keyCode == Keyboard.KEY_Y) {
