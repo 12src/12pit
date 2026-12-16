@@ -27,11 +27,13 @@ import java.util.Map;
 import pit12.feature.client.relation.api.Relation;
 import pit12.feature.client.relation.api.RelationEntry;
 import pit12.feature.client.relation.api.Relations;
+import pit12.feature.client.settings.api.GlobalConfig;
+import pit12.feature.client.settings.api.GlobalPreferences;
 import pit12.feature.combat.swap.api.SwapBindings;
 import pit12.runtime.config.ChoiceSetting;
 import pit12.runtime.config.ConfigCatalog;
-import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.ConfigOption;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.NumberSetting;
 import pit12.runtime.config.Setting;
@@ -44,18 +46,18 @@ import pit12.shared.input.Keybind;
 
 final class WebUiState {
     private static final String BUILD_LABEL = buildLabel();
-    private final ConfigCatalog catalog;
-    private final WebUiConfig config;
+    private final ConfigCatalog profileConfigs;
+    private final GlobalConfig config;
     private final Profiles profiles;
     private final Relations relations;
     private final SwapBindings swapBindings;
     private final Languages language;
-    private final WebUiPreferences preferences;
+    private final GlobalPreferences preferences;
 
-    WebUiState(ConfigCatalog catalog, WebUiConfig config, Profiles profiles, Relations relations,
-            SwapBindings swapBindings, Languages language, WebUiPreferences preferences) {
-        this.catalog = catalog;
-        this.config = config;
+    WebUiState(ConfigCatalog profileConfigs, Profiles profiles, Relations relations,
+            SwapBindings swapBindings, Languages language, GlobalPreferences preferences) {
+        this.profileConfigs = profileConfigs;
+        config = preferences.config();
         this.profiles = profiles;
         this.relations = relations;
         this.swapBindings = swapBindings;
@@ -65,7 +67,7 @@ final class WebUiState {
 
     Map<String, Object> catalog() {
         List<Object> features = new ArrayList<>();
-        for (FeatureConfig feature : catalog.features())
+        for (FeatureConfig feature : profileConfigs.features())
             features.add(featureState(feature));
         return object("version", BUILD_LABEL, "language", language.locale(), "features", features,
                 "settings", featureState(config));
@@ -73,7 +75,7 @@ final class WebUiState {
 
     List<Object> values() {
         List<Object> values = new ArrayList<>();
-        for (FeatureConfig feature : catalog.features())
+        for (FeatureConfig feature : profileConfigs.features())
             values.addAll(values(feature));
         return values;
     }
@@ -140,16 +142,16 @@ final class WebUiState {
         Map<String, Map<String, Object>> byId = new LinkedHashMap<>();
         for (ConfigOption<?> option : feature.options()) {
             String sectionId = option.section() == null ? null : option.section().id();
-            String groupId = (option.category() == null ? "" : option.category().id()) + "/"
+            String groupId = (option.subcategory() == null ? "" : option.subcategory().id()) + "/"
                     + (sectionId == null ? "" : sectionId);
             Map<String, Object> section = byId.get(groupId);
             if (section == null) {
                 section = object("id", sectionId, "name",
                         option.section() == null ? null : option.section().displayName(),
                         "subcategory",
-                        option.category() == null ? null
-                                : object("id", option.category().id(), "name",
-                                        option.category().displayName()),
+                        option.subcategory() == null ? null
+                                : object("id", option.subcategory().id(), "name",
+                                        option.subcategory().displayName()),
                         "options", new ArrayList<>());
                 byId.put(groupId, section);
                 sections.add(section);
@@ -158,7 +160,7 @@ final class WebUiState {
             List<Object> options = (List<Object>) section.get("options");
             options.add(optionState(option));
         }
-        ConfigCategory category = feature.category();
+        FeatureCategory category = feature.category();
         return object("id", feature.id(), "name", feature.displayName(), "description",
                 feature.description(), "categoryId", category == null ? "" : category.id(),
                 "category", category == null ? "" : category.displayName(), "toggleable",

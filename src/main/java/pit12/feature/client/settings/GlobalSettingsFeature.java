@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.webui;
+package pit12.feature.client.settings;
 
 import static pit12.runtime.languages.Languages.source;
 
@@ -47,18 +47,23 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pit12.feature.client.settings.api.GlobalConfig;
+import pit12.feature.client.settings.api.GlobalPreferences;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.ConfigChangeListener;
 import pit12.runtime.config.ConfigChangeSet;
 import pit12.runtime.config.ConfigSnapshot;
 import pit12.runtime.config.Setting;
 import pit12.runtime.languages.Languages;
+import pit12.shared.event.Listeners;
+import pit12.shared.lifecycle.ClientLifecycle;
 import pit12.shared.storage.AtomicFile;
 
-final class WebUiPreferences implements ConfigChangeListener {
-    private static final Logger LOGGER = LogManager.getLogger(WebUiPreferences.class);
+public final class GlobalSettingsFeature
+        implements ClientLifecycle, GlobalPreferences, ConfigChangeListener {
+    private static final Logger LOGGER = LogManager.getLogger(GlobalSettingsFeature.class);
     private final ConfigCatalog catalog;
-    private final WebUiConfig config;
+    private final GlobalConfig config;
     private final Languages language;
     private final Path path;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -66,29 +71,31 @@ final class WebUiPreferences implements ConfigChangeListener {
     private final Set<String> editedWhileLoading = new LinkedHashSet<>();
     private ScheduledExecutorService worker;
     private ScheduledFuture<?> pendingWrite;
-    private Runnable changed;
+    private final Listeners<Runnable> listeners = new Listeners<>();
     private boolean ready;
     private boolean applying;
     private String problem;
     private long generation;
 
-    WebUiPreferences(ConfigCatalog catalog, WebUiConfig config, Languages language, Path path) {
+    public GlobalSettingsFeature(ConfigCatalog catalog, GlobalConfig config, Languages language,
+            Path path) {
         this.catalog = catalog;
         this.config = config;
         this.language = language;
         this.path = path;
     }
 
-    void start(Runnable changed) {
+    @Override
+    public void start() {
         if (worker != null)
             return;
-        this.changed = changed;
+        language.select(config.language().get());
         ready = false;
         problem = null;
         editedWhileLoading.clear();
         long activeGeneration = ++generation;
         worker = Executors.newSingleThreadScheduledExecutor(task -> {
-            Thread thread = new Thread(task, "12pit-webui-settings");
+            Thread thread = new Thread(task, "12pit-global-settings");
             thread.setDaemon(true);
             return thread;
         });
@@ -120,12 +127,13 @@ final class WebUiPreferences implements ConfigChangeListener {
                 if (missing || !editedWhileLoading.isEmpty())
                     save();
                 editedWhileLoading.clear();
-                changed.run();
+                listeners.notify(Runnable::run);
             });
         });
     }
 
-    void stop() {
+    @Override
+    public void stop() {
         catalog.removeListener(this);
         if (worker == null)
             return;
@@ -142,41 +150,60 @@ final class WebUiPreferences implements ConfigChangeListener {
             if (!worker.awaitTermination(2000L, TimeUnit.MILLISECONDS)) {
                 worker.shutdownNow();
                 if (!worker.awaitTermination(2000L, TimeUnit.MILLISECONDS))
-                    throw new IllegalStateException(
-                            "Configuration interface settings worker did not stop");
+                    throw new IllegalStateException("Global settings worker did not stop");
             }
         } catch (InterruptedException failure) {
             worker.shutdownNow();
             Thread.currentThread().interrupt();
-            throw new IllegalStateException(
-                    "Interrupted while saving configuration interface settings", failure);
+            throw new IllegalStateException("Interrupted while saving global settings", failure);
         }
         worker = null;
         pendingWrite = null;
         ready = false;
     }
 
-    boolean ready() {
+    @Override
+    public GlobalConfig config() {
+        return config;
+    }
+
+    @Override
+    public void addListener(Runnable listener) {
+        listeners.add(listener);
+    }
+
+    @Override
+    public void removeListener(Runnable listener) {
+        listeners.remove(listener);
+    }
+
+    @Override
+    public boolean ready() {
         return ready;
     }
 
-    String problem() {
+    @Override
+    public String problem() {
         return problem;
     }
 
-    List<String> favorites() {
+    @Override
+    public List<String> favorites() {
         return new ArrayList<>(favorites);
     }
 
-    void setFavorite(String featureId, boolean favorite) {
+    @Override
+    public void setFavorite(String featureId, boolean favorite) {
         if (favorite ? favorites.add(featureId) : favorites.remove(featureId)) {
             save();
-            changed.run();
+            listeners.notify(Runnable::run);
         }
     }
 
     @Override
     public void onConfigChanged(ConfigChangeSet changes) {
+        if (changes.affects(config.id(), config.language().id()))
+            language.select(config.language().get());
         if (applying)
             return;
         if (!ready) {
@@ -193,8 +220,7 @@ final class WebUiPreferences implements ConfigChangeListener {
         JsonElement version = root.get("schemaVersion");
         if (version == null || !version.isJsonPrimitive()
                 || !version.getAsJsonPrimitive().isNumber() || !"1".equals(version.getAsString()))
-            throw new IllegalArgumentException(
-                    "Unsupported configuration interface settings version");
+            throw new IllegalArgumentException("Unsupported global settings version");
         Set<String> loadedFavorites = new LinkedHashSet<>();
         JsonElement entries = root.get("favorites");
         if (entries != null) {
@@ -209,7 +235,7 @@ final class WebUiPreferences implements ConfigChangeListener {
         }
         JsonElement settings = root.get("settings");
         if (settings != null && !settings.isJsonObject())
-            throw new IllegalArgumentException("Expected configuration interface settings");
+            throw new IllegalArgumentException("Expected global settings");
         Map<String, Object> values = new LinkedHashMap<>();
         for (Setting<?> setting : config.settings()) {
             if (editedWhileLoading.contains(setting.id())) {
@@ -234,8 +260,7 @@ final class WebUiPreferences implements ConfigChangeListener {
                 continue;
             }
             if (!value.isJsonPrimitive())
-                throw new IllegalArgumentException(
-                        "Invalid configuration interface setting: " + setting.id());
+                throw new IllegalArgumentException("Invalid global setting: " + setting.id());
             JsonPrimitive primitive = value.getAsJsonPrimitive();
             if (setting.storageType() == Setting.StorageType.STRING && primitive.isString())
                 values.put(setting.id(), primitive.getAsString());
@@ -244,8 +269,7 @@ final class WebUiPreferences implements ConfigChangeListener {
             else if (setting.storageType() == Setting.StorageType.INTEGER && primitive.isNumber())
                 values.put(setting.id(), Integer.parseInt(primitive.getAsString()));
             else
-                throw new IllegalArgumentException(
-                        "Invalid configuration interface setting: " + setting.id());
+                throw new IllegalArgumentException("Invalid global setting: " + setting.id());
         }
         applying = true;
         try {
@@ -302,22 +326,22 @@ final class WebUiPreferences implements ConfigChangeListener {
             dispatch(activeGeneration, () -> {
                 if (problem != null) {
                     problem = null;
-                    changed.run();
+                    listeners.notify(Runnable::run);
                 }
             });
         } catch (IOException | SecurityException failure) {
-            LOGGER.warn("Could not save configuration interface settings to {}", path, failure);
+            LOGGER.warn("Could not save global settings to {}", path, failure);
             dispatch(activeGeneration, () -> {
                 problem = source("Could not save configuration interface settings");
-                changed.run();
+                listeners.notify(Runnable::run);
             });
         }
     }
 
     private void failed(Exception failure) {
         problem = source("Could not load configuration interface settings");
-        LOGGER.warn("Could not load configuration interface settings from {}", path, failure);
-        changed.run();
+        LOGGER.warn("Could not load global settings from {}", path, failure);
+        listeners.notify(Runnable::run);
     }
 
     private void dispatch(long activeGeneration, Runnable task) {

@@ -16,8 +16,10 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.hudeditor.api;
+package pit12.feature.client.latency;
 
-public interface HudEditor {
-    void open();
+import pit12.feature.client.latency.LatencyProbeFeature.Probe;
+
+public interface LatencyProbeBinding {
+    void bindLatencyProbe(Probe probe);
 }

@@ -20,12 +20,12 @@ package pit12.feature.combat.sprint;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class AutoSprintConfig extends FeatureConfig {
     public AutoSprintConfig() {
-        super("autosprint", source("Auto Sprint"), ConfigCategory.COMBAT,
+        super("autosprint", source("Auto Sprint"), FeatureCategory.COMBAT,
                 source("Sprints automatically while moving forward."), true, false);
     }
 }

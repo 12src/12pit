@@ -21,8 +21,8 @@ package pit12.feature.provider.timertracking;
 import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
-import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.DoubleSetting;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 
@@ -36,13 +36,13 @@ public final class TimerTrackingConfig extends FeatureConfig {
     final IntegerSetting jumpBoostGrace;
 
     public TimerTrackingConfig() {
-        super("timer_tracking", source("Timer Tracking"), ConfigCategory.PROVIDER,
+        super("timer_tracking", source("Timer Tracking"), FeatureCategory.PROVIDER,
                 source("Estimates how much time is left on Pit effects."), false);
-        category("pin", "Pin");
+        subcategory("pin", "Pin");
         pinHitWindow = integerSliderSetting("pin_hit_window_ms", source("Prediction margin (ms)"),
                 source("Time allowed for delayed damage to count as a Pin hit."), 250, 25, 1000,
                 25);
-        category("venom", "Venom");
+        subcategory("venom", "Venom");
         venomHitWindow =
                 integerSliderSetting("venom_hit_window_ms", source("Prediction margin (ms)"),
                         source("Time allowed for delayed damage to count as a Venom hit."), 250, 25,
@@ -54,7 +54,7 @@ public final class TimerTrackingConfig extends FeatureConfig {
                 source("Hitbox margin (blocks)"),
                 source("Counts hits up to this far outside player hitboxes toward Venom timers."),
                 0.4, 0, 1, 0.05);
-        category("jump_boost", "Jump Boost");
+        subcategory("jump_boost", "Jump Boost");
         jumpBoostSoundRequired =
                 booleanSetting("jump_boost_sound_required", source("Sound required"),
                         source("Requires a drinking sound to start a Jump Boost timer."), false);
@@ -66,5 +66,12 @@ public final class TimerTrackingConfig extends FeatureConfig {
                 source("Prediction margin (ms)"),
                 source("Time after a Jump Boost timer starts before low jumps can clear it."), 250,
                 0, 1000, 25);
+    }
+
+    public void applyLatency(int roundTripMillis) {
+        int margin = roundTripMillis / 2;
+        pinHitWindow.setClamped(margin);
+        venomHitWindow.setClamped(margin);
+        jumpBoostGrace.setClamped(margin);
     }
 }

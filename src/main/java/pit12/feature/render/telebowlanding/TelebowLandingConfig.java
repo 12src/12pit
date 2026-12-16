@@ -22,7 +22,7 @@ import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ColorSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 
@@ -41,9 +41,9 @@ public final class TelebowLandingConfig extends FeatureConfig {
     public final IntegerSetting fadeTime;
 
     public TelebowLandingConfig() {
-        super("telebow", source("Telebow Landing"), ConfigCategory.RENDER,
+        super("telebow", source("Telebow Landing"), FeatureCategory.RENDER,
                 source("Shows where Telebow shots are likely to land."));
-        category("shooters", source("Shooters"));
+        subcategory("shooters", source("Shooters"));
         own = booleanSetting("own", source("Own"), source("Shows your trails and landing points."),
                 true);
         friends = booleanSetting("friends", source("Friends"),
@@ -52,11 +52,11 @@ public final class TelebowLandingConfig extends FeatureConfig {
                 source("Shows enemies' trails and landing points."), true);
         others = booleanSetting("others", source("Others"),
                 source("Shows other players' trails and landing points."), true);
-        category("prediction", source("Prediction"));
+        subcategory("prediction", source("Prediction"));
         ignoreCooldown = booleanSetting("ignore_cooldown", source("Ignore arrows during cooldown"),
                 source("Skips predictions for arrows fired during a tracked Telebow cooldown."),
                 true);
-        category("appearance", source("Appearance"));
+        subcategory("appearance", source("Appearance"));
         ownColor = colorPickerSetting("own_color", source("Own color"),
                 source("Color and opacity of your Telebow predictions."), 0xFF55FFFF);
         friendColor = colorPickerSetting("friend_color", source("Friend color"),

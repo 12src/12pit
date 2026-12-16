@@ -21,7 +21,7 @@ package pit12.feature.misc.autodenick;
 import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class AutoDenickConfig extends FeatureConfig {
@@ -29,7 +29,7 @@ public final class AutoDenickConfig extends FeatureConfig {
     final BooleanSetting monitor;
 
     public AutoDenickConfig() {
-        super("auto_denick", source("Auto Denick"), ConfigCategory.MISC,
+        super("auto_denick", source("Auto Denick"), FeatureCategory.MISC,
                 source("Looks up nicked players when you enter the Pit or they join."));
         successOnly = booleanSetting("success_only", source("Only show successful queries"),
                 source("Hides failed automatic queries and monitoring messages."), true);

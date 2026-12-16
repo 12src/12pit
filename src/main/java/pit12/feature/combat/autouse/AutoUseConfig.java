@@ -23,7 +23,7 @@ import static pit12.runtime.languages.Languages.source;
 import java.util.EnumMap;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 
@@ -49,9 +49,9 @@ public final class AutoUseConfig extends FeatureConfig {
     final EnumMap<UseItem, ItemSettings> items = new EnumMap<>(UseItem.class);
 
     public AutoUseConfig() {
-        super("autouse", source("Auto Use"), ConfigCategory.COMBAT,
+        super("autouse", source("Auto Use"), FeatureCategory.COMBAT,
                 source("Automatically uses items when you are at low health."), true, false);
-        category("inventory", source("Inventory"));
+        subcategory("inventory", source("Inventory"));
         replaceWhenFull = booleanSetting("replace_when_full",
                 source("Replace when the hotbar is full"),
                 source("Moves items from the inventory even when the hotbar is full."), true);
@@ -84,7 +84,7 @@ public final class AutoUseConfig extends FeatureConfig {
 
     private void itemSettings(UseItem item, String id, String name, boolean defaultEnabled,
             int defaultInterval) {
-        category(id, name, false);
+        subcategory(id, name, false);
         BooleanSetting enabled = booleanSetting(id + ".enabled", source("Enabled"),
                 source("Uses this item automatically."), defaultEnabled);
         BooleanSetting fromInventory =

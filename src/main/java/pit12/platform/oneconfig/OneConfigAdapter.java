@@ -128,7 +128,7 @@ public final class OneConfigAdapter implements ClientLifecycle, ConfigChangeList
         for (ConfigOption<?> option : options) {
             Setting<?> setting = option.setting();
             String category =
-                    option.category() == null ? "" : option.category().originalDisplayName();
+                    option.subcategory() == null ? "" : option.subcategory().originalDisplayName();
             String subcategory =
                     option.section() == null ? "" : option.section().originalDisplayName();
             OptionSubcategory section =

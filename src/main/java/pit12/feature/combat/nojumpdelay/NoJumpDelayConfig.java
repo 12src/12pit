@@ -20,12 +20,12 @@ package pit12.feature.combat.nojumpdelay;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class NoJumpDelayConfig extends FeatureConfig {
     public NoJumpDelayConfig() {
-        super("nojumpdelay", source("No Jump Delay"), ConfigCategory.COMBAT,
+        super("nojumpdelay", source("No Jump Delay"), FeatureCategory.COMBAT,
                 source("Removes the delay between jumps while holding the jump key."));
     }
 }

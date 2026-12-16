@@ -10,6 +10,8 @@ Ordinary features live under `feature.combat`, `feature.render`, `feature.misc`,
 
 Client services and providers have no master switch.
 
+`FeatureCategory` groups features in the settings interface. It does not determine module dependencies. For example, Denick appears under Provider but lives in `feature.client`. Within a feature, options can be grouped into subcategories and sections.
+
 `runtime` owns shared services and basic live state, such as the client session, the arrow tracker, the config catalog, and the HUD registry. It does not own configurable feature rules.
 
 `shared` contains utilities and interfaces for threading, listeners, rendering, file writing. The live game state should be kept in `runtime` or `feature`, but not in `shared`.
@@ -18,7 +20,9 @@ Client services and providers have no master switch.
 
 Features define their commands and actions. `runtime.command` handles routing, help, tab completion, and availability checks. `platform.forge` registers the commands with Forge.
 
-`feature.client.webui` runs a local HTTP server that connects the configuration interface (`web-ui`) to config and feature APIs.
+`feature.client.settings` owns global settings and favorites. It saves them in `webui.json` separately from profiles. The settings ID remains `webui` for compatibility.
+
+`feature.client.webui` runs a local HTTP server that connects the configuration interface (`web-ui`) to config and feature APIs. The HUD editor handles the interface key even when the server is unavailable.
 
 ## Dependencies
 
@@ -28,7 +32,7 @@ All feature modules may use `runtime` and `shared`. When they depend on another 
 
 Client modules may depend on other client modules and ordinary features, but not providers.
 
-Providers may depend on client modules and other providers, but not ordinary features.
+Providers may depend on client modules and other providers, but not ordinary features. They expose results through their APIs, not writable settings. For example, the latency probe reports round trips in milliseconds. Each provider applies its own prediction margins, and the catalog notifies listeners once for the whole sample.
 
 Ordinary features may depend on client modules and providers, but not on other ordinary features.
 

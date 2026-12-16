@@ -23,7 +23,7 @@ import static pit12.runtime.languages.Languages.source;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
 import pit12.runtime.config.ChoiceSetting.Choice;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 
@@ -34,7 +34,7 @@ public final class TelebowPredictionConfig extends FeatureConfig {
     final ChoiceSetting cooldownDetection;
 
     public TelebowPredictionConfig() {
-        super("telebow_prediction", source("Telebow Prediction"), ConfigCategory.PROVIDER,
+        super("telebow_prediction", source("Telebow Prediction"), FeatureCategory.PROVIDER,
                 source("Tracks Telebow shots and cooldowns."), false);
         correctCooldown = booleanSetting("correct_cooldown", source("Correct cooldown estimates"),
                 source("Updates cooldown estimates after successful Telebow teleports."), true);
@@ -48,5 +48,9 @@ public final class TelebowPredictionConfig extends FeatureConfig {
         teleportExtraMargin = integerSliderSetting("teleport_extra_margin_ms",
                 source("Extra teleport margin (ms)"),
                 source("Adds to the prediction margin for Telebow teleports."), 100, 0, 1000, 25);
+    }
+
+    public void applyLatency(int roundTripMillis) {
+        predictionMargin.setClamped(roundTripMillis / 2);
     }
 }

@@ -20,12 +20,12 @@ package pit12.feature.patch.fontcachefix;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class FontCacheFixConfig extends FeatureConfig {
     public FontCacheFixConfig() {
-        super("fontcachefix", source("Font Cache Fix"), ConfigCategory.PATCH,
+        super("fontcachefix", source("Font Cache Fix"), FeatureCategory.PATCH,
                 source("Fixes text appearing in the wrong font with Lunar or PolyPatcher."));
     }
 }

@@ -20,12 +20,12 @@ package pit12.feature.render.chams;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class ChamsConfig extends FeatureConfig {
     public ChamsConfig() {
-        super("chams", "Chams", ConfigCategory.RENDER,
+        super("chams", "Chams", FeatureCategory.RENDER,
                 source("Shows other players through blocks."), true, false);
     }
 }

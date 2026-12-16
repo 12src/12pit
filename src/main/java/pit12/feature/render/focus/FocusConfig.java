@@ -23,7 +23,7 @@ import static pit12.runtime.languages.Languages.source;
 import org.lwjgl.input.Keyboard;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.config.KeybindSetting;
@@ -41,9 +41,9 @@ public final class FocusConfig extends FeatureConfig {
     final BooleanSetting helmet;
 
     public FocusConfig() {
-        super("focus", source("Focus"), ConfigCategory.RENDER,
+        super("focus", source("Focus"), FeatureCategory.RENDER,
                 source("Keeps selected players visible and fades other players."), true, false);
-        category("general", source("General"));
+        subcategory("general", source("General"));
         mode = choiceSetting("mode", source("Mode"),
                 source("Chooses which players keep their normal opacity."), 0,
                 new ChoiceSetting.Choice(0, source("Non-Diamond")),
@@ -59,7 +59,7 @@ public final class FocusConfig extends FeatureConfig {
                 source("Toggles Focus without changing the selected mode."), Keyboard.KEY_NONE);
         cycleKey = keybindSetting("cycle_key", source("Cycle mode key"),
                 source("Cycles modes only while Focus is enabled."), Keyboard.KEY_NONE);
-        category("diamond_equipment", source("Diamond equipment"));
+        subcategory("diamond_equipment", source("Diamond equipment"));
         equipmentMatch = choiceSetting("equipment_match", source("Match rule"),
                 source("AND: all selected pieces. OR: any selected piece."), 1,
                 new ChoiceSetting.Choice(0, "AND"), new ChoiceSetting.Choice(1, "OR"));

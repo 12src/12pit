@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.prediction.mixin;
+package pit12.feature.client.latency.mixin;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.util.concurrent.Future;
@@ -28,23 +28,23 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import pit12.feature.client.prediction.PredictionMarginsFeature.Probe;
-import pit12.feature.client.prediction.PredictionProbeBinding;
+import pit12.feature.client.latency.LatencyProbeBinding;
+import pit12.feature.client.latency.LatencyProbeFeature.Probe;
 
 @Mixin(NetworkManager.class)
-public abstract class NetworkManagerMixin implements PredictionProbeBinding {
+public abstract class NetworkManagerMixin implements LatencyProbeBinding {
     @Unique
-    private volatile Probe pit12$predictionProbe;
+    private volatile Probe pit12$latencyProbe;
 
     @Override
-    public void bindPredictionProbe(Probe probe) {
-        pit12$predictionProbe = probe;
+    public void bindLatencyProbe(Probe probe) {
+        pit12$latencyProbe = probe;
     }
 
     @Inject(method = "dispatchPacket", at = @At("HEAD"))
     private void pit12$beforeProbeSend(Packet<?> packet,
             GenericFutureListener<? extends Future<? super Void>>[] listeners, CallbackInfo ci) {
-        Probe probe = pit12$predictionProbe;
+        Probe probe = pit12$latencyProbe;
         if (probe != null)
             probe.sending(packet);
     }
@@ -53,7 +53,7 @@ public abstract class NetworkManagerMixin implements PredictionProbeBinding {
             at = @At("HEAD"))
     private void pit12$afterProbeReply(ChannelHandlerContext context, Packet<?> packet,
             CallbackInfo ci) {
-        Probe probe = pit12$predictionProbe;
+        Probe probe = pit12$latencyProbe;
         if (probe != null)
             probe.received(packet);
     }

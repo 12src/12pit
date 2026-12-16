@@ -20,15 +20,15 @@ package pit12.feature.misc.quickmath;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.DoubleSetting;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class AutoQuickMathConfig extends FeatureConfig {
     private final DoubleSetting delay;
 
     public AutoQuickMathConfig() {
-        super("auto_quick_math", source("Auto Quick Math"), ConfigCategory.MISC,
+        super("auto_quick_math", source("Auto Quick Math"), FeatureCategory.MISC,
                 source("Automatically sends Quick Math answers in public chat."), true, false);
         delay = doubleSliderSetting("delay", source("Answer delay (seconds)"),
                 source("Time before sending the answer."), 1.0, 0.0, 5.0, 0.1);

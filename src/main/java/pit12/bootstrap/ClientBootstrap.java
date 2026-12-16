@@ -22,6 +22,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.ClientCommandHandler;
@@ -35,11 +36,13 @@ import pit12.feature.client.denick.api.DenickAutomation;
 import pit12.feature.client.denick.api.DenickNames;
 import pit12.feature.client.discordrpc.DiscordRpcFeature;
 import pit12.feature.client.hudeditor.HudEditorFeature;
-import pit12.feature.client.prediction.PredictionMarginsFeature;
+import pit12.feature.client.latency.LatencyProbeFeature;
 import pit12.feature.client.relation.RelationFeature;
 import pit12.feature.client.relation.api.RelationLookup;
 import pit12.feature.client.relation.api.Relations;
-import pit12.feature.client.webui.WebUiConfig;
+import pit12.feature.client.settings.GlobalSettingsFeature;
+import pit12.feature.client.settings.api.GlobalConfig;
+import pit12.feature.client.settings.api.GlobalPreferences;
 import pit12.feature.client.webui.WebUiFeature;
 import pit12.feature.combat.autoclicker.AutoClickerConfig;
 import pit12.feature.combat.autoclicker.AutoClickerFeature;
@@ -129,7 +132,6 @@ import pit12.platform.mixinconfig.MixinFailureWarning;
 import pit12.platform.oneconfig.OneConfigSupport;
 import pit12.runtime.arrow.ArrowTracker;
 import pit12.runtime.command.CommandRegistry;
-import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.profile.ProfileService;
 import pit12.runtime.config.profile.api.Profiles;
@@ -153,6 +155,7 @@ import pit12.runtime.scoreboard.SidebarCache;
 import pit12.runtime.session.ClientSession;
 import pit12.runtime.session.ClientSessionBinding;
 import pit12.shared.concurrent.ClientThread;
+import pit12.shared.event.Listeners;
 import pit12.shared.input.MinecraftActions;
 import pit12.shared.lifecycle.ClientLifecycle;
 import pit12.shared.lifecycle.ClientShutdownBinding;
@@ -176,8 +179,8 @@ public final class ClientBootstrap {
         client = new ClientThread(minecraft::isCallingFromMinecraftThread,
                 minecraft::addScheduledTask);
         language = new Languages(client);
-        ConfigCatalog configs = new ConfigCatalog(client);
-        ConfigCatalog webUiConfigs = new ConfigCatalog(client);
+        ConfigCatalog profileConfigs = new ConfigCatalog(client);
+        ConfigCatalog globalConfigs = new ConfigCatalog(client);
         shutdown = (ClientShutdownBinding) minecraft;
         ClientSession session =
                 new ClientSession(minecraft, client, (ClientSessionBinding) minecraft);
@@ -192,8 +195,8 @@ public final class ClientBootstrap {
         components.add(inputTicks);
         InventoryClicks inventoryClicks = new InventoryClicks((InventoryClicks.Binding) minecraft);
         components.add(inventoryClicks);
-        CommandRegistry commands =
-                new CommandRegistry(client, configs, ForgeCommandAdapter::register, language);
+        CommandRegistry commands = new CommandRegistry(client, profileConfigs,
+                ForgeCommandAdapter::register, language);
         components.add(commands);
         PitContextTracker pitContext = new PitContextTracker(session);
         components.add(pitContext);
@@ -211,98 +214,112 @@ public final class ClientBootstrap {
         components.add(sidebar);
         HudRegistry hudRegistry = new HudRegistry(client);
         Supplier<TextureState> textureStates = OpenGlTextureState::new;
-        ProfileService profiles =
-                new ProfileService(configs, new File(minecraft.mcDataDir, "12pit/config").toPath());
+        ProfileService profiles = new ProfileService(profileConfigs,
+                new File(minecraft.mcDataDir, "12pit/config").toPath());
         components.add(profiles);
         // Feature dependencies
         // Category: Client
-        HudEditorFeature hudEditor = registerHudEditor(hudRegistry, commands, configs, profiles);
+        GlobalPreferences preferences = registerGlobalSettings(globalConfigs,
+                new File(minecraft.mcDataDir, "12pit/webui.json").toPath());
+        Listeners<IntConsumer> latencySamples =
+                registerLatencyProbe(globalConfigs, preferences.config(), session, profileConfigs);
         Relations relations = registerRelations(presence,
                 new File(minecraft.mcDataDir, "12pit/relations.json").toPath(), client, commands);
         // Category: Combat
-        SwapBindings swapBindings = registerSwap(minecraft, client, configs, session, commands,
-                new File(minecraft.mcDataDir, "12pit/swap-bindings.json").toPath(),
+        SwapBindings swapBindings = registerSwap(minecraft, client, profileConfigs, session,
+                commands, new File(minecraft.mcDataDir, "12pit/swap-bindings.json").toPath(),
                 (SwapHooksBinding) minecraft, input, inputTicks, inventoryClicks);
         // Category: Client
-        WebUiConfig webUiConfig =
-                registerWebUi(webUiConfigs, configs, profiles, relations, hudEditor, swapBindings,
-                        commands, new File(minecraft.mcDataDir, "12pit/webui.json").toPath());
+        Runnable openWebUi = registerWebUi(profileConfigs, globalConfigs, profiles, relations,
+                swapBindings, preferences, commands);
         // Category: Provider
-        DenickFeature denick = registerDenick(minecraft, configs, session, pitContext, presence,
-                playerNames, nicks, players, playerEquipment, commands,
+        DenickFeature denick = registerDenick(minecraft, profileConfigs, session, pitContext,
+                presence, playerNames, nicks, players, playerEquipment, commands,
                 new File(minecraft.mcDataDir, "12pit/denick-cache.json").toPath());
-        TelebowPredictionFeature prediction = registerTelebowPrediction(minecraft, session, configs,
-                relations, arrows, players, pitContext);
-        TimerTrackingFeature timers = registerTimerTracking(minecraft, session, configs, relations,
-                arrows, players, playerEquipment, pitContext);
+        TelebowPrediction prediction = registerTelebowPrediction(minecraft, session, profileConfigs,
+                relations, arrows, players, pitContext, latencySamples);
+        TimerTracking timers = registerTimerTracking(minecraft, session, profileConfigs, relations,
+                arrows, players, playerEquipment, pitContext, latencySamples);
         // Features
         // Category: Client
-        registerDiscordRpc(webUiConfigs, webUiConfig.discordRpc());
-        registerPredictionMargins(webUiConfigs, webUiConfig.autoPredictionMargins(), session,
-                timers, prediction);
+        registerDiscordRpc(globalConfigs, preferences.config());
+        registerHudEditor(hudRegistry, commands, profileConfigs, profiles, preferences.config(),
+                openWebUi);
         // Category: Combat
-        registerAutoClicker(minecraft, configs, input);
-        registerAutoSprint(configs, (AutoSprintBinding) minecraft);
-        registerAutoUse(minecraft, configs, session, input, inputTicks,
+        registerAutoClicker(minecraft, profileConfigs, input);
+        registerAutoSprint(profileConfigs, (AutoSprintBinding) minecraft);
+        registerAutoUse(minecraft, profileConfigs, session, input, inputTicks,
                 (MinecraftActions) minecraft);
-        registerEnhancedMlb(configs, (EnhancedMlbBinding) minecraft);
-        registerEnhancedTelebow(minecraft, configs, (EnhancedTelebowBinding) minecraft, arrows,
-                prediction);
-        registerNoJumpDelay(configs, (NoJumpDelayBinding) minecraft);
-        registerSmartBlock(minecraft, configs, session, (SmartBlockBinding) minecraft, inputTicks);
+        registerEnhancedMlb(profileConfigs, (EnhancedMlbBinding) minecraft);
+        registerEnhancedTelebow(minecraft, profileConfigs, (EnhancedTelebowBinding) minecraft,
+                arrows, prediction);
+        registerNoJumpDelay(profileConfigs, (NoJumpDelayBinding) minecraft);
+        registerSmartBlock(minecraft, profileConfigs, session, (SmartBlockBinding) minecraft,
+                inputTicks);
         // Category: Render
-        registerChams(minecraft, configs);
-        registerEventList(configs, hudRegistry, commands);
-        registerFocus(minecraft, configs, input, relations, playerNames);
-        registerFreeCamera(minecraft, configs, input, (FreeCameraBinding) minecraft);
-        registerGamma(configs, (GammaBinding) minecraft.entityRenderer);
-        registerItemEsp(configs, session, sidebar, textureStates.get());
-        registerNametag(minecraft, configs, session, playerEquipment, denick, nicks, timers,
+        registerChams(minecraft, profileConfigs);
+        registerEventList(profileConfigs, hudRegistry, commands);
+        registerFocus(minecraft, profileConfigs, input, relations, playerNames);
+        registerFreeCamera(minecraft, profileConfigs, input, (FreeCameraBinding) minecraft);
+        registerGamma(profileConfigs, (GammaBinding) minecraft.entityRenderer);
+        registerItemEsp(profileConfigs, session, sidebar, textureStates.get());
+        registerNametag(minecraft, profileConfigs, session, playerEquipment, denick, nicks, timers,
                 prediction, textureStates.get());
-        registerPlayerEsp(configs, session, presence, relations, players, playerEquipment,
+        registerPlayerEsp(profileConfigs, session, presence, relations, players, playerEquipment,
                 textureStates.get());
-        registerPlayerList(configs, playerNames, players, playerEquipment, pitContext, hudRegistry,
-                relations, presence, denick, nicks);
-        registerRingHelper(minecraft, configs, session, pitContext, textureStates.get());
-        registerTelebowLanding(minecraft, configs, session, arrows, relations, textureStates.get(),
+        registerPlayerList(profileConfigs, playerNames, players, playerEquipment, pitContext,
+                hudRegistry, relations, presence, denick, nicks);
+        registerRingHelper(minecraft, profileConfigs, session, pitContext, textureStates.get());
+        registerTelebowLanding(minecraft, profileConfigs, session, arrows, relations,
+                textureStates.get(), prediction);
+        registerTimers(minecraft, profileConfigs, session, playerNames, hudRegistry, timers,
                 prediction);
-        registerTimers(minecraft, configs, session, playerNames, hudRegistry, timers, prediction);
-        registerTooltip(configs);
+        registerTooltip(profileConfigs);
         // Category: Misc
-        registerAutoDenick(configs, denick);
-        registerAutoFish(configs, session, (MinecraftActions) minecraft);
-        registerAutoQuickMath(configs);
-        registerBanAlert(minecraft, configs, session, presence);
-        registerChatMacro(minecraft, configs, session, sidebar, input, commands,
+        registerAutoDenick(profileConfigs, denick);
+        registerAutoFish(profileConfigs, session, (MinecraftActions) minecraft);
+        registerAutoQuickMath(profileConfigs);
+        registerBanAlert(minecraft, profileConfigs, session, presence);
+        registerChatMacro(minecraft, profileConfigs, session, sidebar, input, commands,
                 new File(minecraft.mcDataDir, "12pit/chat-macros.json").toPath());
         // Category: Patch
-        registerCommandFix(configs, (CommandFixBinding) ClientCommandHandler.instance);
+        registerCommandFix(profileConfigs, (CommandFixBinding) ClientCommandHandler.instance);
         if (minecraft instanceof FontCacheFixBinding) {
-            registerFontCacheFix(configs, (FontCacheFixBinding) minecraft);
+            registerFontCacheFix(profileConfigs, (FontCacheFixBinding) minecraft);
         }
         if (FMLClientHandler.instance().hasOptifine()) {
-            registerResourceLeakFix(configs,
+            registerResourceLeakFix(profileConfigs,
                     (ResourceLeakFixBinding) minecraft.getTextureMapBlocks());
         }
-        registerScoreboardFix(configs, (ScoreboardFixBinding) minecraft);
+        registerScoreboardFix(profileConfigs, (ScoreboardFixBinding) minecraft);
         // Platform integrations
         components.add(new MixinFailureWarning(minecraft, session, language));
-        OneConfigSupport oneConfig = new OneConfigSupport(configs, hudRegistry);
+        OneConfigSupport oneConfig = new OneConfigSupport(profileConfigs, hudRegistry);
         components.add(oneConfig);
-        language.addListener(() -> configs.localize(language));
-        language.addListener(() -> webUiConfigs.localize(language));
-        webUiConfigs.freeze();
-        configs.freeze();
+        language.addListener(() -> profileConfigs.localize(language));
+        language.addListener(() -> globalConfigs.localize(language));
+        globalConfigs.finishRegistration();
+        profileConfigs.finishRegistration();
     }
 
     // Feature dependencies
     // Category: Client
-    private HudEditorFeature registerHudEditor(HudRegistry hudRegistry, CommandRegistry commands,
-            ConfigCatalog configs, Profiles profiles) {
-        HudEditorFeature hudEditor =
-                new HudEditorFeature(hudRegistry, commands, language, configs, profiles);
-        components.add(hudEditor);
-        return hudEditor;
+    private GlobalPreferences registerGlobalSettings(ConfigCatalog globalConfigs, Path path) {
+        GlobalConfig config = new GlobalConfig();
+        globalConfigs.register(config);
+        GlobalSettingsFeature preferences =
+                new GlobalSettingsFeature(globalConfigs, config, language, path);
+        components.add(preferences);
+        return preferences;
+    }
+
+    private Listeners<IntConsumer> registerLatencyProbe(ConfigCatalog globalConfigs,
+            GlobalConfig config, ClientSession session, ConfigCatalog profileConfigs) {
+        Listeners<IntConsumer> samples = new Listeners<>();
+        IntConsumer publish = millis -> profileConfigs
+                .batchChanges(() -> samples.notify(listener -> listener.accept(millis)));
+        components.add(new LatencyProbeFeature(globalConfigs, config, session, publish));
+        return samples;
     }
 
     private Relations registerRelations(TabPresence presence, Path path, ClientThread client,
@@ -314,290 +331,295 @@ public final class ClientBootstrap {
 
     // Category: Combat
     private SwapBindings registerSwap(Minecraft minecraft, ClientThread client,
-            ConfigCatalog configs, ClientSession session, CommandRegistry commands, Path path,
-            SwapHooksBinding binding, InputBlocker input, InputTicks inputTicks,
+            ConfigCatalog profileConfigs, ClientSession session, CommandRegistry commands,
+            Path path, SwapHooksBinding binding, InputBlocker input, InputTicks inputTicks,
             InventoryClicks inventoryClicks) {
         SwapConfig config = new SwapConfig();
-        configs.register(config);
-        SwapFeature swap = new SwapFeature(minecraft, client, configs, config, session, commands,
-                path, binding, input, inputTicks, inventoryClicks, language);
+        profileConfigs.register(config);
+        SwapFeature swap = new SwapFeature(minecraft, client, profileConfigs, config, session,
+                commands, path, binding, input, inputTicks, inventoryClicks, language);
         components.add(swap);
         return swap.bindings();
     }
 
     // Category: Client
-    private WebUiConfig registerWebUi(ConfigCatalog configs, ConfigCatalog featureConfigs,
-            Profiles profiles, Relations relations, HudEditorFeature hudEditor,
-            SwapBindings swapBindings, CommandRegistry commands, Path path) {
-        WebUiConfig config = new WebUiConfig();
-        configs.register(config);
-        WebUiFeature webUi = new WebUiFeature(featureConfigs, configs, profiles, relations,
-                hudEditor, swapBindings, config, commands, language, path);
-        hudEditor.setWebUiOpener(config.keybind()::get, webUi::open);
+    private Runnable registerWebUi(ConfigCatalog profileConfigs, ConfigCatalog globalConfigs,
+            Profiles profiles, Relations relations, SwapBindings swapBindings,
+            GlobalPreferences preferences, CommandRegistry commands) {
+        WebUiFeature webUi = new WebUiFeature(profileConfigs, globalConfigs, profiles, relations,
+                swapBindings, preferences, commands, language);
         components.add(webUi);
-        return config;
+        return webUi::open;
     }
 
     // Category: Provider
-    private DenickFeature registerDenick(Minecraft minecraft, ConfigCatalog configs,
+    private DenickFeature registerDenick(Minecraft minecraft, ConfigCatalog profileConfigs,
             ClientSession session, PitContext pitContext, TabPresence presence,
             PlayerNameCache playerNames, NickTracker nicks, PlayerEntityTracker players,
             PlayerEquipmentAccess equipment, CommandRegistry commands, Path path) {
         DenickConfig config = new DenickConfig();
-        configs.register(config);
-        DenickFeature denick = new DenickFeature(minecraft, client, configs, config, session,
+        profileConfigs.register(config);
+        DenickFeature denick = new DenickFeature(minecraft, client, profileConfigs, config, session,
                 pitContext, presence, playerNames, nicks, players, equipment, commands, language,
                 path, (DenickNamesBinding) minecraft);
         components.add(denick);
         return denick;
     }
 
-    private TelebowPredictionFeature registerTelebowPrediction(Minecraft minecraft,
-            ClientSession session, ConfigCatalog configs, RelationLookup relations,
-            ArrowTracker arrows, PlayerEntityTracker players, PitContext pit) {
+    private TelebowPrediction registerTelebowPrediction(Minecraft minecraft, ClientSession session,
+            ConfigCatalog profileConfigs, RelationLookup relations, ArrowTracker arrows,
+            PlayerEntityTracker players, PitContext pit, Listeners<IntConsumer> latencySamples) {
         TelebowPredictionConfig config = new TelebowPredictionConfig();
-        configs.register(config);
+        profileConfigs.register(config);
+        latencySamples.add(config::applyLatency);
         TelebowPredictionFeature prediction = new TelebowPredictionFeature(minecraft, session,
-                configs, config, relations, arrows, players, pit);
+                profileConfigs, config, relations, arrows, players, pit);
         components.add(prediction);
         return prediction;
     }
 
-    private TimerTrackingFeature registerTimerTracking(Minecraft minecraft, ClientSession session,
-            ConfigCatalog configs, RelationLookup relations, ArrowTracker arrows,
-            PlayerEntityTracker players, PlayerEquipmentAccess equipment, PitContext pit) {
+    private TimerTracking registerTimerTracking(Minecraft minecraft, ClientSession session,
+            ConfigCatalog profileConfigs, RelationLookup relations, ArrowTracker arrows,
+            PlayerEntityTracker players, PlayerEquipmentAccess equipment, PitContext pit,
+            Listeners<IntConsumer> latencySamples) {
         TimerTrackingConfig config = new TimerTrackingConfig();
-        configs.register(config);
-        TimerTrackingFeature timers = new TimerTrackingFeature(minecraft, session, configs, config,
-                relations, arrows, players, equipment, pit);
+        profileConfigs.register(config);
+        latencySamples.add(config::applyLatency);
+        TimerTrackingFeature timers = new TimerTrackingFeature(minecraft, session, profileConfigs,
+                config, relations, arrows, players, equipment, pit);
         components.add(timers);
         return timers;
     }
 
     // Features
     // Category: Client
-    private void registerDiscordRpc(ConfigCatalog configs, BooleanSetting enabled) {
-        components.add(new DiscordRpcFeature(configs, enabled, DiscordIpcConnection::open));
+    private void registerDiscordRpc(ConfigCatalog globalConfigs, GlobalConfig config) {
+        components.add(new DiscordRpcFeature(globalConfigs, config, DiscordIpcConnection::open));
     }
 
-    private void registerPredictionMargins(ConfigCatalog settings, BooleanSetting enabled,
-            ClientSession session, TimerTrackingFeature timers,
-            TelebowPredictionFeature prediction) {
-        components.add(new PredictionMarginsFeature(settings, enabled, session,
-                timers.automaticMargins(), prediction.automaticMargin()));
+    private void registerHudEditor(HudRegistry hudRegistry, CommandRegistry commands,
+            ConfigCatalog profileConfigs, Profiles profiles, GlobalConfig config,
+            Runnable openWebUi) {
+        components.add(new HudEditorFeature(hudRegistry, commands, language, profileConfigs,
+                profiles, config.keybind()::get, openWebUi));
     }
 
     // Category: Combat
-    private void registerAutoClicker(Minecraft minecraft, ConfigCatalog configs,
+    private void registerAutoClicker(Minecraft minecraft, ConfigCatalog profileConfigs,
             InputBlocker input) {
         AutoClickerConfig config = new AutoClickerConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new AutoClickerFeature(minecraft, config, input));
     }
 
-    private void registerAutoSprint(ConfigCatalog configs, AutoSprintBinding binding) {
+    private void registerAutoSprint(ConfigCatalog profileConfigs, AutoSprintBinding binding) {
         AutoSprintConfig config = new AutoSprintConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new AutoSprintFeature(config, binding));
     }
 
-    private void registerAutoUse(Minecraft minecraft, ConfigCatalog configs, ClientSession session,
-            InputBlocker input, InputTicks inputTicks, MinecraftActions actions) {
+    private void registerAutoUse(Minecraft minecraft, ConfigCatalog profileConfigs,
+            ClientSession session, InputBlocker input, InputTicks inputTicks,
+            MinecraftActions actions) {
         AutoUseConfig config = new AutoUseConfig();
-        configs.register(config);
-        components.add(new AutoUseFeature(minecraft, configs, config, session, input, inputTicks,
-                actions, language));
+        profileConfigs.register(config);
+        components.add(new AutoUseFeature(minecraft, profileConfigs, config, session, input,
+                inputTicks, actions, language));
     }
 
-    private void registerEnhancedMlb(ConfigCatalog configs, EnhancedMlbBinding binding) {
+    private void registerEnhancedMlb(ConfigCatalog profileConfigs, EnhancedMlbBinding binding) {
         EnhancedMlbConfig config = new EnhancedMlbConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new EnhancedMlbFeature(config, binding));
     }
 
-    private void registerEnhancedTelebow(Minecraft minecraft, ConfigCatalog configs,
+    private void registerEnhancedTelebow(Minecraft minecraft, ConfigCatalog profileConfigs,
             EnhancedTelebowBinding binding, ArrowTracker arrows, TelebowPrediction prediction) {
         EnhancedTelebowConfig config = new EnhancedTelebowConfig();
-        configs.register(config);
-        components.add(new EnhancedTelebowFeature(minecraft, configs, config, binding, arrows,
-                prediction));
+        profileConfigs.register(config);
+        components.add(new EnhancedTelebowFeature(minecraft, profileConfigs, config, binding,
+                arrows, prediction));
     }
 
-    private void registerNoJumpDelay(ConfigCatalog configs, NoJumpDelayBinding binding) {
+    private void registerNoJumpDelay(ConfigCatalog profileConfigs, NoJumpDelayBinding binding) {
         NoJumpDelayConfig config = new NoJumpDelayConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new NoJumpDelayFeature(config, binding));
     }
 
-    private void registerSmartBlock(Minecraft minecraft, ConfigCatalog configs,
+    private void registerSmartBlock(Minecraft minecraft, ConfigCatalog profileConfigs,
             ClientSession session, SmartBlockBinding binding, InputTicks inputTicks) {
         SmartBlockConfig config = new SmartBlockConfig();
-        configs.register(config);
-        components.add(
-                new SmartBlockFeature(minecraft, configs, config, session, binding, inputTicks));
+        profileConfigs.register(config);
+        components.add(new SmartBlockFeature(minecraft, profileConfigs, config, session, binding,
+                inputTicks));
     }
 
     // Category: Render
-    private void registerChams(Minecraft minecraft, ConfigCatalog configs) {
+    private void registerChams(Minecraft minecraft, ConfigCatalog profileConfigs) {
         ChamsConfig config = new ChamsConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new ChamsFeature(minecraft.getRenderManager(), config));
     }
 
-    private void registerEventList(ConfigCatalog configs, HudRegistry hudRegistry,
+    private void registerEventList(ConfigCatalog profileConfigs, HudRegistry hudRegistry,
             CommandRegistry commands) {
         EventListConfig config = new EventListConfig();
-        configs.register(config);
-        components.add(new EventListFeature(configs, config, hudRegistry, commands, language));
+        profileConfigs.register(config);
+        components
+                .add(new EventListFeature(profileConfigs, config, hudRegistry, commands, language));
     }
 
-    private void registerFocus(Minecraft minecraft, ConfigCatalog configs, InputBlocker input,
-            RelationLookup relations, PlayerNameCache playerNames) {
+    private void registerFocus(Minecraft minecraft, ConfigCatalog profileConfigs,
+            InputBlocker input, RelationLookup relations, PlayerNameCache playerNames) {
         FocusConfig config = new FocusConfig();
-        configs.register(config);
-        components.add(new FocusFeature(minecraft, configs, config, input, relations, playerNames,
-                language, (PlayerOpacity.Binding) minecraft));
+        profileConfigs.register(config);
+        components.add(new FocusFeature(minecraft, profileConfigs, config, input, relations,
+                playerNames, language, (PlayerOpacity.Binding) minecraft));
     }
 
-    private void registerFreeCamera(Minecraft minecraft, ConfigCatalog configs, InputBlocker input,
-            FreeCameraBinding binding) {
+    private void registerFreeCamera(Minecraft minecraft, ConfigCatalog profileConfigs,
+            InputBlocker input, FreeCameraBinding binding) {
         FreeCameraConfig config = new FreeCameraConfig();
-        configs.register(config);
-        components.add(new FreeCameraFeature(minecraft, configs, config, input, binding));
+        profileConfigs.register(config);
+        components.add(new FreeCameraFeature(minecraft, profileConfigs, config, input, binding));
     }
 
-    private void registerGamma(ConfigCatalog configs, GammaBinding binding) {
+    private void registerGamma(ConfigCatalog profileConfigs, GammaBinding binding) {
         GammaConfig config = new GammaConfig();
-        configs.register(config);
-        components.add(new GammaFeature(configs, config, binding));
+        profileConfigs.register(config);
+        components.add(new GammaFeature(profileConfigs, config, binding));
     }
 
-    private void registerItemEsp(ConfigCatalog configs, ClientSession session, SidebarCache sidebar,
-            TextureState textures) {
+    private void registerItemEsp(ConfigCatalog profileConfigs, ClientSession session,
+            SidebarCache sidebar, TextureState textures) {
         ItemEspConfig config = new ItemEspConfig();
-        configs.register(config);
-        components.add(new ItemEspFeature(configs, config, session, sidebar, textures));
+        profileConfigs.register(config);
+        components.add(new ItemEspFeature(profileConfigs, config, session, sidebar, textures));
     }
 
-    private void registerNametag(Minecraft minecraft, ConfigCatalog configs, ClientSession session,
-            PlayerEquipmentAccess equipment, DenickNames denickNames, NickTracker nicks,
-            TimerTracking timers, TelebowPrediction prediction, TextureState textures) {
+    private void registerNametag(Minecraft minecraft, ConfigCatalog profileConfigs,
+            ClientSession session, PlayerEquipmentAccess equipment, DenickNames denickNames,
+            NickTracker nicks, TimerTracking timers, TelebowPrediction prediction,
+            TextureState textures) {
         NametagConfig config = new NametagConfig();
-        configs.register(config);
-        components.add(new NametagFeature(minecraft, configs, config, session, equipment,
+        profileConfigs.register(config);
+        components.add(new NametagFeature(minecraft, profileConfigs, config, session, equipment,
                 denickNames, nicks, timers, prediction, (NametagNamesBinding) minecraft, textures));
     }
 
-    private void registerPlayerEsp(ConfigCatalog configs, ClientSession session,
+    private void registerPlayerEsp(ConfigCatalog profileConfigs, ClientSession session,
             TabPresence presence, RelationLookup relations, PlayerEntityTracker players,
             PlayerEquipmentAccess equipment, TextureState textures) {
         PlayerEspConfig config = new PlayerEspConfig();
-        configs.register(config);
-        components.add(new PlayerEspFeature(configs, config, session, presence, relations, players,
-                equipment, textures));
+        profileConfigs.register(config);
+        components.add(new PlayerEspFeature(profileConfigs, config, session, presence, relations,
+                players, equipment, textures));
     }
 
-    private void registerPlayerList(ConfigCatalog configs, PlayerNameCache playerNames,
+    private void registerPlayerList(ConfigCatalog profileConfigs, PlayerNameCache playerNames,
             PlayerEntityTracker players, PlayerEquipmentAccess playerEquipment,
             PitContext pitContext, HudRegistry hudRegistry, RelationLookup relations,
             TabPresence presence, DenickNames denickNames, NickTracker nicks) {
         PlayerListConfig config = new PlayerListConfig();
-        configs.register(config);
-        components.add(new PlayerListFeature(configs, config, playerNames, players, playerEquipment,
-                pitContext, hudRegistry, relations, presence, language, denickNames, nicks));
+        profileConfigs.register(config);
+        components.add(new PlayerListFeature(profileConfigs, config, playerNames, players,
+                playerEquipment, pitContext, hudRegistry, relations, presence, language,
+                denickNames, nicks));
     }
 
-    private void registerRingHelper(Minecraft minecraft, ConfigCatalog configs,
+    private void registerRingHelper(Minecraft minecraft, ConfigCatalog profileConfigs,
             ClientSession session, PitContext pitContext, TextureState textures) {
         RingHelperConfig config = new RingHelperConfig();
-        configs.register(config);
-        components.add(
-                new RingHelperFeature(minecraft, configs, config, session, pitContext, textures));
+        profileConfigs.register(config);
+        components.add(new RingHelperFeature(minecraft, profileConfigs, config, session, pitContext,
+                textures));
     }
 
-    private void registerTelebowLanding(Minecraft minecraft, ConfigCatalog configs,
+    private void registerTelebowLanding(Minecraft minecraft, ConfigCatalog profileConfigs,
             ClientSession session, ArrowTracker arrows, RelationLookup relations,
             TextureState textures, TelebowPrediction prediction) {
         TelebowLandingConfig config = new TelebowLandingConfig();
-        configs.register(config);
-        components.add(new TelebowLandingFeature(minecraft, configs, config, session, arrows,
+        profileConfigs.register(config);
+        components.add(new TelebowLandingFeature(minecraft, profileConfigs, config, session, arrows,
                 relations, textures, prediction));
     }
 
-    private void registerTimers(Minecraft minecraft, ConfigCatalog configs, ClientSession session,
-            PlayerNameCache playerNames, HudRegistry hudRegistry, TimerTracking timers,
-            TelebowPrediction prediction) {
+    private void registerTimers(Minecraft minecraft, ConfigCatalog profileConfigs,
+            ClientSession session, PlayerNameCache playerNames, HudRegistry hudRegistry,
+            TimerTracking timers, TelebowPrediction prediction) {
         TimersConfig config = new TimersConfig();
-        configs.register(config);
-        components.add(new TimersFeature(minecraft, configs, config, session, playerNames,
+        profileConfigs.register(config);
+        components.add(new TimersFeature(minecraft, profileConfigs, config, session, playerNames,
                 hudRegistry, timers, prediction));
     }
 
-    private void registerTooltip(ConfigCatalog configs) {
+    private void registerTooltip(ConfigCatalog profileConfigs) {
         TooltipConfig config = new TooltipConfig();
-        configs.register(config);
-        components.add(new TooltipFeature(configs, config));
+        profileConfigs.register(config);
+        components.add(new TooltipFeature(profileConfigs, config));
     }
 
     // Category: Misc
-    private void registerAutoDenick(ConfigCatalog configs, DenickAutomation denick) {
+    private void registerAutoDenick(ConfigCatalog profileConfigs, DenickAutomation denick) {
         AutoDenickConfig config = new AutoDenickConfig();
-        configs.register(config);
-        components.add(new AutoDenickFeature(configs, config, denick));
+        profileConfigs.register(config);
+        components.add(new AutoDenickFeature(profileConfigs, config, denick));
     }
 
-    private void registerAutoFish(ConfigCatalog configs, ClientSession session,
+    private void registerAutoFish(ConfigCatalog profileConfigs, ClientSession session,
             MinecraftActions actions) {
         AutoFishConfig config = new AutoFishConfig();
-        configs.register(config);
-        components.add(new AutoFishFeature(configs, config, session, actions));
+        profileConfigs.register(config);
+        components.add(new AutoFishFeature(profileConfigs, config, session, actions));
     }
 
-    private void registerAutoQuickMath(ConfigCatalog configs) {
+    private void registerAutoQuickMath(ConfigCatalog profileConfigs) {
         AutoQuickMathConfig config = new AutoQuickMathConfig();
-        configs.register(config);
-        components.add(new AutoQuickMathFeature(configs, config));
+        profileConfigs.register(config);
+        components.add(new AutoQuickMathFeature(profileConfigs, config));
     }
 
-    private void registerBanAlert(Minecraft minecraft, ConfigCatalog configs, ClientSession session,
-            TabPresence presence) {
+    private void registerBanAlert(Minecraft minecraft, ConfigCatalog profileConfigs,
+            ClientSession session, TabPresence presence) {
         BanAlertConfig config = new BanAlertConfig();
-        configs.register(config);
-        components
-                .add(new BanAlertFeature(minecraft, configs, config, session, presence, language));
+        profileConfigs.register(config);
+        components.add(new BanAlertFeature(minecraft, profileConfigs, config, session, presence,
+                language));
     }
 
-    private void registerChatMacro(Minecraft minecraft, ConfigCatalog configs,
+    private void registerChatMacro(Minecraft minecraft, ConfigCatalog profileConfigs,
             ClientSession session, SidebarCache sidebar, InputBlocker input,
             CommandRegistry commands, Path path) {
         ChatMacroConfig config = new ChatMacroConfig();
-        configs.register(config);
-        components.add(new ChatMacroFeature(minecraft, client, configs, config, session, sidebar,
-                input, commands, language, path));
+        profileConfigs.register(config);
+        components.add(new ChatMacroFeature(minecraft, client, profileConfigs, config, session,
+                sidebar, input, commands, language, path));
     }
 
     // Category: Patch
-    private void registerCommandFix(ConfigCatalog configs, CommandFixBinding binding) {
+    private void registerCommandFix(ConfigCatalog profileConfigs, CommandFixBinding binding) {
         CommandFixConfig config = new CommandFixConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new CommandFixFeature(config, binding));
     }
 
-    private void registerFontCacheFix(ConfigCatalog configs, FontCacheFixBinding binding) {
+    private void registerFontCacheFix(ConfigCatalog profileConfigs, FontCacheFixBinding binding) {
         FontCacheFixConfig config = new FontCacheFixConfig();
-        configs.register(config);
-        components.add(new FontCacheFixFeature(configs, config, binding));
+        profileConfigs.register(config);
+        components.add(new FontCacheFixFeature(profileConfigs, config, binding));
     }
 
-    private void registerResourceLeakFix(ConfigCatalog configs, ResourceLeakFixBinding binding) {
+    private void registerResourceLeakFix(ConfigCatalog profileConfigs,
+            ResourceLeakFixBinding binding) {
         ResourceLeakFixConfig config = new ResourceLeakFixConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new ResourceLeakFixFeature(config, binding));
     }
 
-    private void registerScoreboardFix(ConfigCatalog configs, ScoreboardFixBinding binding) {
+    private void registerScoreboardFix(ConfigCatalog profileConfigs, ScoreboardFixBinding binding) {
         ScoreboardFixConfig config = new ScoreboardFixConfig();
-        configs.register(config);
+        profileConfigs.register(config);
         components.add(new ScoreboardFixFeature(config, binding));
     }
 
