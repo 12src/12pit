@@ -112,8 +112,7 @@ public final class ArchitectureTest {
     @ArchTest
     public static void MODULES_MUST_BE_FREE_OF_CYCLES(JavaClasses classes) {
         slices().matching("pit12.(*).(*)..").should().beFreeOfCycles()
-                .check(classes.that(resideOutsideOfPackage("pit12.platform.mixin..")
-                        .and(resideOutsideOfPackage("pit12.feature.."))));
+                .check(classes.that(resideOutsideOfPackage("pit12.feature..")));
         slices().matching("pit12.feature.(*).(*)..").should().beFreeOfCycles().check(classes);
     }
 

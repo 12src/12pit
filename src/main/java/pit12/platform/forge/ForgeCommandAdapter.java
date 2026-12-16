@@ -28,11 +28,14 @@ import net.minecraft.command.ICommand;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.util.BlockPos;
 import net.minecraftforge.client.ClientCommandHandler;
-import pit12.platform.mixin.accessor.CommandHandlerAccessor;
 import pit12.runtime.command.CommandNode;
 import pit12.runtime.command.CommandRegistry;
 
 public final class ForgeCommandAdapter extends CommandBase {
+    public interface CommandSetBinding {
+        void pit12$removeCommand(ICommand command);
+    }
+
     private final CommandRegistry registry;
     private final CommandNode command;
 
@@ -64,7 +67,7 @@ public final class ForgeCommandAdapter extends CommandBase {
                 }
             }
             // Forge has no unregister. registerCommand also added it to commandSet.
-            ((CommandHandlerAccessor) handler).pit12$getCommandSet().remove(adapter);
+            ((CommandSetBinding) handler).pit12$removeCommand(adapter);
         };
     }
 
