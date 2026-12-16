@@ -39,7 +39,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.Test;
-import pit12.feature.client.webui.WebUiConfig;
+import pit12.feature.client.settings.api.GlobalConfig;
 import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.shared.lifecycle.ClientLifecycle;
@@ -77,7 +77,8 @@ public final class BootstrapLayoutTest {
         Map<String, Registration> registrations = new LinkedHashMap<>();
         Set<String> configTypes = new HashSet<>();
         Matcher declarations = Pattern
-                .compile("\\bprivate\\s+(\\w+)\\s+(register\\w+)\\([^{}]*\\)\\s*\\{").matcher(code);
+                .compile("\\bprivate\\s+(\\w+(?:<\\w+>)?)\\s+(register\\w+)\\([^{}]*\\)\\s*\\{")
+                .matcher(code);
         Pattern configConstructor = Pattern.compile("\\bnew\\s+(\\w+Config)\\s*\\(");
         while (declarations.find()) {
             String name = declarations.group(2);
@@ -97,23 +98,36 @@ public final class BootstrapLayoutTest {
                     assertFalse("Support features have no master switch: " + type,
                             instance.toggleable());
                 }
-                if (WebUiConfig.class.getName().equals(type)) {
+                if (type.startsWith("pit12.feature.provider.")
+                        && !"void".equals(declarations.group(1))) {
+                    String result = imports.get(declarations.group(1));
+                    String api = type.substring(0, type.lastIndexOf('.')) + ".api.";
+                    assertTrue("Return a provider API from " + name,
+                            result != null && result.startsWith(api));
+                }
+                if (GlobalConfig.class.getName().equals(type)) {
                     assertNull("Global settings have no feature category", category);
                 } else {
                     assertNotNull("Missing config category in " + name, category);
                 }
                 assertFalse("Multiple configs in " + name, config.find());
             }
-            Registration registration =
-                    new Registration(!"void".equals(declarations.group(1)), category);
+            Registration registration = new Registration(!"void".equals(declarations.group(1)),
+                    category, catalogNames(declarations.group()));
             assertEquals("Declaration section for " + name, registration.section(),
                     sectionAt(source, declarations.start()));
             assertEquals("Component registrations in " + name, 1,
                     calls(body, "components\\.add").size());
+            List<Call> configRegistrations = calls(body, "\\w+\\.register");
             assertEquals("Config registrations in " + name, hasConfig ? 1 : 0,
-                    calls(body, "configs\\.register").size());
-            assertTrue("Config freeze belongs in the constructor: " + name,
-                    calls(body, "configs\\.freeze").isEmpty());
+                    configRegistrations.size());
+            if (hasConfig) {
+                String catalog = category == null ? "globalConfigs" : "profileConfigs";
+                assertEquals("Config scope in " + name, catalog + ".register",
+                        configRegistrations.get(0).name);
+            }
+            assertTrue("Finish registration in the constructor: " + name,
+                    calls(body, "\\w+\\.finishRegistration").isEmpty());
             assertTrue("Lifecycle calls belong in Bootstrap.start() and stop(): " + name,
                     calls(body, "start|stop|[\\w.]+\\.(?:start|stop)").isEmpty());
             assertFalse("Duplicate registration method: " + name, registrations.containsKey(name));
@@ -184,6 +198,8 @@ public final class BootstrapLayoutTest {
             } else {
                 Registration registration = registrations.get(call.name);
                 assertNotNull("Unknown feature registration: " + call.name, registration);
+                assertEquals("Config catalogs passed to " + call.name, registration.catalogs,
+                        catalogNames(call.arguments));
                 assertEquals("Call section for " + call.name, registration.section(),
                         sectionAt(source, constructorStart + call.offset));
                 callOrder.add(call.name);
@@ -199,10 +215,11 @@ public final class BootstrapLayoutTest {
                 new HashSet<>(componentOrder));
         assertEquals("Declarations and calls must have the same order",
                 new ArrayList<>(registrations.keySet()), callOrder);
-        assertEquals("Freeze the catalog once", 1,
-                calls(constructorBody, "configs\\.freeze").size());
-        assertTrue("Freeze the catalog after all registrations",
-                constructorBody.trim().endsWith("configs.freeze();"));
+        assertEquals("Finish registration once per catalog", 2,
+                calls(constructorBody, "\\w+\\.finishRegistration").size());
+        assertTrue("Finish both catalogs after all registrations",
+                WHITESPACE.matcher(constructorBody).replaceAll("").endsWith(
+                        "globalConfigs.finishRegistration();profileConfigs.finishRegistration();"));
         assertTrue("Do not start or stop components during assembly",
                 calls(constructorBody, "start|stop|[\\w.]+\\.(?:start|stop)").isEmpty());
         Map<String, Set<String>> dependencies = new HashMap<>();
@@ -259,6 +276,15 @@ public final class BootstrapLayoutTest {
             remaining.remove(name);
             completed.add(name);
         }
+    }
+
+    private static List<String> catalogNames(String code) {
+        List<String> names = new ArrayList<>();
+        Matcher matcher = Pattern.compile("\\b(?:globalConfigs|profileConfigs)\\b").matcher(code);
+        while (matcher.find()) {
+            names.add(matcher.group());
+        }
+        return names;
     }
 
     private static List<Call> calls(String code, String names) {
@@ -322,10 +348,13 @@ public final class BootstrapLayoutTest {
     private static final class Registration {
         private final boolean providesDependency;
         private final ConfigCategory category;
+        private final List<String> catalogs;
 
-        private Registration(boolean providesDependency, ConfigCategory category) {
+        private Registration(boolean providesDependency, ConfigCategory category,
+                List<String> catalogs) {
             this.providesDependency = providesDependency;
             this.category = category;
+            this.catalogs = catalogs;
         }
 
         private List<String> section() {

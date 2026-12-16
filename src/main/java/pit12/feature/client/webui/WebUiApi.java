@@ -38,6 +38,8 @@ import pit12.feature.client.relation.api.Relation;
 import pit12.feature.client.relation.api.RelationEntry;
 import pit12.feature.client.relation.api.RelationReadiness;
 import pit12.feature.client.relation.api.Relations;
+import pit12.feature.client.settings.api.GlobalConfig;
+import pit12.feature.client.settings.api.GlobalPreferences;
 import pit12.feature.combat.swap.api.SwapBindings;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.ConfigChangeListener;
@@ -57,44 +59,41 @@ final class WebUiApi {
     private static final String HINT_GOT_IT = source("Got it");
     private static final String HINT_HIDE = source("Don't show again");
     private static final String HINT_SWITCH = source("Switch language");
-    private final ConfigCatalog catalog;
-    private final ConfigCatalog settings;
-    private final WebUiConfig config;
+    private final ConfigCatalog profileConfigs;
+    private final ConfigCatalog globalConfigs;
+    private final GlobalConfig config;
     private final Profiles profiles;
     private final Relations relations;
     private final SwapBindings swapBindings;
     private final Languages language;
-    private final WebUiPreferences preferences;
+    private final GlobalPreferences preferences;
     private final WebUiState state;
     private final SettingsTransfer transfer;
     private final ConfigChangeListener configListener;
-    private final ConfigChangeListener settingsListener;
+    private final Runnable preferencesListener;
     private final Runnable languageListener;
     private final Runnable profilesListener;
     private final Runnable relationsListener;
     private final Runnable swapBindingsListener;
     private volatile Map<String, Object> catalogCache;
 
-    WebUiApi(ConfigCatalog catalog, ConfigCatalog settings, WebUiConfig config, Profiles profiles,
+    WebUiApi(ConfigCatalog profileConfigs, ConfigCatalog globalConfigs, Profiles profiles,
             Relations relations, SwapBindings swapBindings, Languages language,
-            WebUiPreferences preferences, WebUiEvents events) {
-        this.catalog = catalog;
-        this.settings = settings;
-        this.config = config;
+            GlobalPreferences preferences, WebUiEvents events) {
+        this.profileConfigs = profileConfigs;
+        this.globalConfigs = globalConfigs;
+        config = preferences.config();
         this.profiles = profiles;
         this.relations = relations;
         this.swapBindings = swapBindings;
         this.language = language;
         this.preferences = preferences;
+        preferencesListener = () -> events.changed("/api/preferences");
         configListener = changes -> {
             catalogCache = null;
             changes.forEach((featureId, settingId) -> events.changed("/api/settings/" + featureId));
-        };
-        settingsListener = changes -> {
-            catalogCache = null;
-            changes.forEach((featureId, settingId) -> events.changed("/api/settings/" + featureId));
             if (changes.affects(config.id(), config.languageHint().id()))
-                events.changed("/api/preferences");
+                preferencesListener.run();
         };
         languageListener = () -> {
             catalogCache = null;
@@ -103,14 +102,15 @@ final class WebUiApi {
         profilesListener = () -> events.changed("/api/profiles");
         relationsListener = () -> events.changed("/api/relations");
         swapBindingsListener = () -> events.changed("/api/transfer");
-        state = new WebUiState(catalog, config, profiles, relations, swapBindings, language,
+        state = new WebUiState(profileConfigs, profiles, relations, swapBindings, language,
                 preferences);
         transfer = new SettingsTransfer(profiles, relations, swapBindings);
     }
 
     void start() {
-        catalog.addListener(configListener);
-        settings.addListener(settingsListener);
+        profileConfigs.addListener(configListener);
+        globalConfigs.addListener(configListener);
+        preferences.addListener(preferencesListener);
         language.addListener(languageListener);
         profiles.addListener(profilesListener);
         relations.addChangeListener(relationsListener);
@@ -118,8 +118,9 @@ final class WebUiApi {
     }
 
     void stop() {
-        catalog.removeListener(configListener);
-        settings.removeListener(settingsListener);
+        profileConfigs.removeListener(configListener);
+        globalConfigs.removeListener(configListener);
+        preferences.removeListener(preferencesListener);
         language.removeListener(languageListener);
         profiles.removeListener(profilesListener);
         relations.removeChangeListener(relationsListener);
@@ -224,7 +225,7 @@ final class WebUiApi {
     }
 
     private FeatureConfig feature(String id) {
-        FeatureConfig feature = config.id().equals(id) ? config : catalog.feature(id);
+        FeatureConfig feature = config.id().equals(id) ? config : profileConfigs.feature(id);
         if (feature == null)
             throw new IllegalArgumentException("Unknown feature");
         return feature;
@@ -242,7 +243,7 @@ final class WebUiApi {
             if (!favorites.isJsonObject())
                 throw new IllegalArgumentException("Expected favorite changes");
             for (Map.Entry<String, JsonElement> entry : favorites.getAsJsonObject().entrySet()) {
-                if (catalog.feature(entry.getKey()) == null)
+                if (profileConfigs.feature(entry.getKey()) == null)
                     throw new IllegalArgumentException("Unknown feature");
                 requireBoolean(entry.getValue());
             }
