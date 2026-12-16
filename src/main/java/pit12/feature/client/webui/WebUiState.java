@@ -27,6 +27,8 @@ import java.util.Map;
 import pit12.feature.client.relation.api.Relation;
 import pit12.feature.client.relation.api.RelationEntry;
 import pit12.feature.client.relation.api.Relations;
+import pit12.feature.client.settings.api.GlobalConfig;
+import pit12.feature.client.settings.api.GlobalPreferences;
 import pit12.feature.combat.swap.api.SwapBindings;
 import pit12.runtime.config.ChoiceSetting;
 import pit12.runtime.config.ConfigCatalog;
@@ -44,18 +46,18 @@ import pit12.shared.input.Keybind;
 
 final class WebUiState {
     private static final String BUILD_LABEL = buildLabel();
-    private final ConfigCatalog catalog;
-    private final WebUiConfig config;
+    private final ConfigCatalog profileConfigs;
+    private final GlobalConfig config;
     private final Profiles profiles;
     private final Relations relations;
     private final SwapBindings swapBindings;
     private final Languages language;
-    private final WebUiPreferences preferences;
+    private final GlobalPreferences preferences;
 
-    WebUiState(ConfigCatalog catalog, WebUiConfig config, Profiles profiles, Relations relations,
-            SwapBindings swapBindings, Languages language, WebUiPreferences preferences) {
-        this.catalog = catalog;
-        this.config = config;
+    WebUiState(ConfigCatalog profileConfigs, Profiles profiles, Relations relations,
+            SwapBindings swapBindings, Languages language, GlobalPreferences preferences) {
+        this.profileConfigs = profileConfigs;
+        config = preferences.config();
         this.profiles = profiles;
         this.relations = relations;
         this.swapBindings = swapBindings;
@@ -65,7 +67,7 @@ final class WebUiState {
 
     Map<String, Object> catalog() {
         List<Object> features = new ArrayList<>();
-        for (FeatureConfig feature : catalog.features())
+        for (FeatureConfig feature : profileConfigs.features())
             features.add(featureState(feature));
         return object("version", BUILD_LABEL, "language", language.locale(), "features", features,
                 "settings", featureState(config));
@@ -73,7 +75,7 @@ final class WebUiState {
 
     List<Object> values() {
         List<Object> values = new ArrayList<>();
-        for (FeatureConfig feature : catalog.features())
+        for (FeatureConfig feature : profileConfigs.features())
             values.addAll(values(feature));
         return values;
     }

@@ -49,4 +49,8 @@ public final class TelebowPredictionConfig extends FeatureConfig {
                 source("Extra teleport margin (ms)"),
                 source("Adds to the prediction margin for Telebow teleports."), 100, 0, 1000, 25);
     }
+
+    public void applyLatency(int roundTripMillis) {
+        predictionMargin.setClamped(roundTripMillis / 2);
+    }
 }

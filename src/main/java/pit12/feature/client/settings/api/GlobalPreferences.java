@@ -16,10 +16,22 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.prediction;
+package pit12.feature.client.settings.api;
 
-import pit12.feature.client.prediction.PredictionMarginsFeature.Probe;
+import java.util.List;
 
-public interface PredictionProbeBinding {
-    void bindPredictionProbe(Probe probe);
+public interface GlobalPreferences {
+    GlobalConfig config();
+
+    boolean ready();
+
+    String problem();
+
+    List<String> favorites();
+
+    void setFavorite(String featureId, boolean favorite);
+
+    void addListener(Runnable listener);
+
+    void removeListener(Runnable listener);
 }

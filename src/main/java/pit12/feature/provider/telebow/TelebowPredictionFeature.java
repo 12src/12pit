@@ -46,7 +46,6 @@ import pit12.runtime.arrow.ArrowTracker;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.ConfigChangeListener;
 import pit12.runtime.config.ConfigChangeSet;
-import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.item.PitEnchantment;
 import pit12.runtime.item.PitEnchantmentReader;
 import pit12.runtime.pit.PitContext;
@@ -90,10 +89,6 @@ public final class TelebowPredictionFeature extends DemandLifecycle
         this.arrows = arrows;
         this.players = players;
         this.pit = pit;
-    }
-
-    public IntegerSetting automaticMargin() {
-        return settings.predictionMargin;
     }
 
     @Override

@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.webui;
+package pit12.feature.client.settings.api;
 
 import static pit12.runtime.languages.Languages.source;
 
@@ -26,14 +26,14 @@ import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.KeybindSetting;
 import pit12.runtime.config.StringSetting;
 
-public final class WebUiConfig extends FeatureConfig {
+public final class GlobalConfig extends FeatureConfig {
     private final KeybindSetting keybind;
     private final BooleanSetting languageHint;
     private final StringSetting language;
     private final BooleanSetting discordRpc;
     private final BooleanSetting autoPredictionMargins;
 
-    public WebUiConfig() {
+    public GlobalConfig() {
         super("webui", source("Settings"), null,
                 source("These preferences apply to every profile."), false);
         language = stringSetting("language", source("Language"),

@@ -39,7 +39,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.Test;
-import pit12.feature.client.webui.WebUiConfig;
+import pit12.feature.client.settings.api.GlobalConfig;
 import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.shared.lifecycle.ClientLifecycle;
@@ -77,7 +77,8 @@ public final class BootstrapLayoutTest {
         Map<String, Registration> registrations = new LinkedHashMap<>();
         Set<String> configTypes = new HashSet<>();
         Matcher declarations = Pattern
-                .compile("\\bprivate\\s+(\\w+)\\s+(register\\w+)\\([^{}]*\\)\\s*\\{").matcher(code);
+                .compile("\\bprivate\\s+(\\w+(?:<\\w+>)?)\\s+(register\\w+)\\([^{}]*\\)\\s*\\{")
+                .matcher(code);
         Pattern configConstructor = Pattern.compile("\\bnew\\s+(\\w+Config)\\s*\\(");
         while (declarations.find()) {
             String name = declarations.group(2);
@@ -97,7 +98,14 @@ public final class BootstrapLayoutTest {
                     assertFalse("Support features have no master switch: " + type,
                             instance.toggleable());
                 }
-                if (WebUiConfig.class.getName().equals(type)) {
+                if (type.startsWith("pit12.feature.provider.")
+                        && !"void".equals(declarations.group(1))) {
+                    String result = imports.get(declarations.group(1));
+                    String api = type.substring(0, type.lastIndexOf('.')) + ".api.";
+                    assertTrue("Return a provider API from " + name,
+                            result != null && result.startsWith(api));
+                }
+                if (GlobalConfig.class.getName().equals(type)) {
                     assertNull("Global settings have no feature category", category);
                 } else {
                     assertNotNull("Missing config category in " + name, category);
