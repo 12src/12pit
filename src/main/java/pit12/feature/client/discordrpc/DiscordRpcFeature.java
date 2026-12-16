@@ -24,43 +24,43 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import pit12.runtime.config.BooleanSetting;
+import pit12.feature.client.settings.api.GlobalConfig;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.ConfigChangeListener;
 import pit12.runtime.config.ConfigChangeSet;
 import pit12.shared.lifecycle.ClientLifecycle;
 
 public final class DiscordRpcFeature implements ClientLifecycle, ConfigChangeListener {
-    private final ConfigCatalog configs;
-    private final BooleanSetting enabled;
+    private final ConfigCatalog globalConfigs;
+    private final GlobalConfig config;
     private final DiscordRpcConnection.Factory connections;
     private boolean started;
     private RpcWorker worker;
 
-    public DiscordRpcFeature(ConfigCatalog configs, BooleanSetting enabled,
+    public DiscordRpcFeature(ConfigCatalog globalConfigs, GlobalConfig config,
             DiscordRpcConnection.Factory connections) {
-        this.configs = configs;
-        this.enabled = enabled;
+        this.globalConfigs = globalConfigs;
+        this.config = config;
         this.connections = connections;
     }
 
     @Override
     public void start() {
-        configs.clientThread().check();
+        globalConfigs.clientThread().check();
         if (started) {
             return;
         }
         started = true;
-        configs.addListener(this);
-        worker = new RpcWorker(enabled.get(), connections);
+        globalConfigs.addListener(this);
+        worker = new RpcWorker(config.discordRpc().get(), connections);
         worker.start();
     }
 
     @Override
     public void stop() {
-        configs.clientThread().check();
+        globalConfigs.clientThread().check();
         started = false;
-        configs.removeListener(this);
+        globalConfigs.removeListener(this);
         if (worker != null) {
             worker.shutdown();
             worker = null;
@@ -69,9 +69,9 @@ public final class DiscordRpcFeature implements ClientLifecycle, ConfigChangeLis
 
     @Override
     public void onConfigChanged(ConfigChangeSet changes) {
-        configs.clientThread().check();
-        if (started && changes.affects("webui", "discord_rpc")) {
-            worker.setEnabled(enabled.get());
+        globalConfigs.clientThread().check();
+        if (started && changes.affects(config.id(), config.discordRpc().id())) {
+            worker.setEnabled(config.discordRpc().get());
         }
     }
 

@@ -18,7 +18,9 @@ Client services and providers have no master switch.
 
 Features define their commands and actions. `runtime.command` handles routing, help, tab completion, and availability checks. `platform.forge` registers the commands with Forge.
 
-`feature.client.webui` runs a local HTTP server that connects the configuration interface (`web-ui`) to config and feature APIs.
+`feature.client.settings` owns global settings and favorites. It saves them in `webui.json` separately from profiles. The settings ID remains `webui` for compatibility.
+
+`feature.client.webui` runs a local HTTP server that connects the configuration interface (`web-ui`) to config and feature APIs. The HUD editor handles the interface key even when the server is unavailable.
 
 ## Dependencies
 

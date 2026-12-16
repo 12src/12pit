@@ -39,7 +39,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.Test;
-import pit12.feature.client.webui.WebUiConfig;
+import pit12.feature.client.settings.api.GlobalConfig;
 import pit12.runtime.config.ConfigCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.shared.lifecycle.ClientLifecycle;
@@ -97,7 +97,7 @@ public final class BootstrapLayoutTest {
                     assertFalse("Support features have no master switch: " + type,
                             instance.toggleable());
                 }
-                if (WebUiConfig.class.getName().equals(type)) {
+                if (GlobalConfig.class.getName().equals(type)) {
                     assertNull("Global settings have no feature category", category);
                 } else {
                     assertNotNull("Missing config category in " + name, category);
