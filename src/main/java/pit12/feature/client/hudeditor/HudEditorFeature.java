@@ -25,29 +25,34 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent.ClientTickEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent.Phase;
-import pit12.feature.client.hudeditor.api.HudEditor;
+import org.lwjgl.input.Keyboard;
+import pit12.feature.client.webui.api.WebUi;
 import pit12.runtime.command.CommandNode;
 import pit12.runtime.command.CommandRegistry;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.profile.api.Profiles;
 import pit12.runtime.hud.HudRegistry;
 import pit12.runtime.languages.Languages;
+import pit12.shared.input.Keybind;
 import pit12.shared.lifecycle.ClientLifecycle;
 
-public final class HudEditorFeature implements ClientLifecycle, HudEditor {
+public final class HudEditorFeature implements ClientLifecycle {
     private final Minecraft minecraft = Minecraft.getMinecraft();
     private final HudEditorController controller;
     private final HudRegistry registry;
     private final Languages language;
-    private IntSupplier interfaceKey;
-    private Runnable webUiOpener;
+    private final IntSupplier interfaceKey;
+    private final WebUi webUi;
     private boolean started;
-    private boolean pendingOpen;
+    private OpenRequest pendingOpen;
 
     public HudEditorFeature(HudRegistry registry, CommandRegistry commands, Languages language,
-            ConfigCatalog configs, Profiles profiles) {
+            ConfigCatalog configs, Profiles profiles, IntSupplier interfaceKey, WebUi webUi) {
+        this.interfaceKey = interfaceKey;
+        this.webUi = webUi;
         this.registry = registry;
         this.language = language;
         controller = new HudEditorController(registry, configs, profiles);
@@ -55,25 +60,24 @@ public final class HudEditorFeature implements ClientLifecycle, HudEditor {
                 .executes((sender, args) -> requestOpen()).build(), true);
     }
 
-    public void setWebUiOpener(IntSupplier interfaceKey, Runnable webUiOpener) {
-        this.interfaceKey = interfaceKey;
-        this.webUiOpener = webUiOpener;
-    }
-
     @Override
     public void start() {
         registry.checkThread();
+        MinecraftForge.EVENT_BUS.register(this);
         started = true;
     }
 
     @Override
     public void stop() {
         registry.checkThread();
-        if (pendingOpen) {
+        if (started) {
             MinecraftForge.EVENT_BUS.unregister(this);
+            started = false;
         }
-        started = false;
-        pendingOpen = false;
+        if (pendingOpen != null) {
+            MinecraftForge.EVENT_BUS.unregister(pendingOpen);
+            pendingOpen = null;
+        }
         if (minecraft.currentScreen instanceof HudEditorScreen
                 && ((HudEditorScreen) minecraft.currentScreen).belongsTo(controller)) {
             minecraft.displayGuiScreen(null);
@@ -81,28 +85,38 @@ public final class HudEditorFeature implements ClientLifecycle, HudEditor {
         controller.close();
     }
 
-    void requestOpen() {
-        if (started && !pendingOpen) {
-            pendingOpen = true;
-            MinecraftForge.EVENT_BUS.register(this);
-        }
-    }
-
     @SubscribeEvent
-    public void onClientTick(ClientTickEvent event) {
-        registry.checkThread();
-        // GuiChat closes itself after dispatching a command.
-        if (event.phase != Phase.END || !pendingOpen
-                || minecraft.currentScreen instanceof GuiChat) {
+    public void onKeyInput(InputEvent.KeyInputEvent ignoredEvent) {
+        int key = interfaceKey.getAsInt();
+        if (key == Keyboard.KEY_NONE || minecraft.currentScreen != null
+                || !Keyboard.getEventKeyState() || Keyboard.isRepeatEvent()
+                || !Keybind.matches(key, Keyboard.getEventKey())) {
             return;
         }
-        pendingOpen = false;
-        MinecraftForge.EVENT_BUS.unregister(this);
         open();
     }
 
-    @Override
-    public void open() {
+    private void requestOpen() {
+        if (started && pendingOpen == null) {
+            pendingOpen = new OpenRequest();
+            MinecraftForge.EVENT_BUS.register(pendingOpen);
+        }
+    }
+
+    public final class OpenRequest {
+        @SubscribeEvent
+        public void onClientTick(ClientTickEvent event) {
+            // GuiChat closes itself after dispatching a command.
+            if (event.phase != Phase.END || minecraft.currentScreen instanceof GuiChat) {
+                return;
+            }
+            MinecraftForge.EVENT_BUS.unregister(this);
+            pendingOpen = null;
+            open();
+        }
+    }
+
+    private void open() {
         registry.checkThread();
         if (!started) {
             return;
@@ -112,6 +126,6 @@ public final class HudEditorFeature implements ClientLifecycle, HudEditor {
             return;
         }
         minecraft.displayGuiScreen(new HudEditorScreen(controller, minecraft.currentScreen,
-                language, interfaceKey, webUiOpener));
+                language, interfaceKey, webUi));
     }
 }

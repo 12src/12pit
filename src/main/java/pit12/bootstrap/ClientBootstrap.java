@@ -39,8 +39,11 @@ import pit12.feature.client.prediction.PredictionMarginsFeature;
 import pit12.feature.client.relation.RelationFeature;
 import pit12.feature.client.relation.api.RelationLookup;
 import pit12.feature.client.relation.api.Relations;
-import pit12.feature.client.webui.WebUiConfig;
+import pit12.feature.client.settings.GlobalSettingsFeature;
+import pit12.feature.client.settings.api.GlobalConfig;
+import pit12.feature.client.settings.api.GlobalPreferences;
 import pit12.feature.client.webui.WebUiFeature;
+import pit12.feature.client.webui.api.WebUi;
 import pit12.feature.combat.autoclicker.AutoClickerConfig;
 import pit12.feature.combat.autoclicker.AutoClickerFeature;
 import pit12.feature.combat.autouse.AutoUseConfig;
@@ -129,7 +132,6 @@ import pit12.platform.mixinconfig.MixinFailureWarning;
 import pit12.platform.oneconfig.OneConfigSupport;
 import pit12.runtime.arrow.ArrowTracker;
 import pit12.runtime.command.CommandRegistry;
-import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.profile.ProfileService;
 import pit12.runtime.config.profile.api.Profiles;
@@ -177,7 +179,7 @@ public final class ClientBootstrap {
                 minecraft::addScheduledTask);
         language = new Languages(client);
         ConfigCatalog configs = new ConfigCatalog(client);
-        ConfigCatalog webUiConfigs = new ConfigCatalog(client);
+        ConfigCatalog globalConfigs = new ConfigCatalog(client);
         shutdown = (ClientShutdownBinding) minecraft;
         ClientSession session =
                 new ClientSession(minecraft, client, (ClientSessionBinding) minecraft);
@@ -216,7 +218,8 @@ public final class ClientBootstrap {
         components.add(profiles);
         // Feature dependencies
         // Category: Client
-        HudEditorFeature hudEditor = registerHudEditor(hudRegistry, commands, configs, profiles);
+        GlobalPreferences preferences = registerGlobalSettings(globalConfigs,
+                new File(minecraft.mcDataDir, "12pit/webui.json").toPath());
         Relations relations = registerRelations(presence,
                 new File(minecraft.mcDataDir, "12pit/relations.json").toPath(), client, commands);
         // Category: Combat
@@ -224,9 +227,8 @@ public final class ClientBootstrap {
                 new File(minecraft.mcDataDir, "12pit/swap-bindings.json").toPath(),
                 (SwapHooksBinding) minecraft, input, inputTicks, inventoryClicks);
         // Category: Client
-        WebUiConfig webUiConfig =
-                registerWebUi(webUiConfigs, configs, profiles, relations, hudEditor, swapBindings,
-                        commands, new File(minecraft.mcDataDir, "12pit/webui.json").toPath());
+        WebUi webUi = registerWebUi(configs, globalConfigs, profiles, relations, swapBindings,
+                preferences, commands);
         // Category: Provider
         DenickFeature denick = registerDenick(minecraft, configs, session, pitContext, presence,
                 playerNames, nicks, players, playerEquipment, commands,
@@ -237,9 +239,9 @@ public final class ClientBootstrap {
                 arrows, players, playerEquipment, pitContext);
         // Features
         // Category: Client
-        registerDiscordRpc(webUiConfigs, webUiConfig.discordRpc());
-        registerPredictionMargins(webUiConfigs, webUiConfig.autoPredictionMargins(), session,
-                timers, prediction);
+        registerDiscordRpc(globalConfigs, preferences.config());
+        registerHudEditor(hudRegistry, commands, configs, profiles, preferences.config(), webUi);
+        registerPredictionMargins(globalConfigs, preferences.config(), session, timers, prediction);
         // Category: Combat
         registerAutoClicker(minecraft, configs, input);
         registerAutoSprint(configs, (AutoSprintBinding) minecraft);
@@ -290,19 +292,20 @@ public final class ClientBootstrap {
         OneConfigSupport oneConfig = new OneConfigSupport(configs, hudRegistry);
         components.add(oneConfig);
         language.addListener(() -> configs.localize(language));
-        language.addListener(() -> webUiConfigs.localize(language));
-        webUiConfigs.freeze();
+        language.addListener(() -> globalConfigs.localize(language));
+        globalConfigs.freeze();
         configs.freeze();
     }
 
     // Feature dependencies
     // Category: Client
-    private HudEditorFeature registerHudEditor(HudRegistry hudRegistry, CommandRegistry commands,
-            ConfigCatalog configs, Profiles profiles) {
-        HudEditorFeature hudEditor =
-                new HudEditorFeature(hudRegistry, commands, language, configs, profiles);
-        components.add(hudEditor);
-        return hudEditor;
+    private GlobalPreferences registerGlobalSettings(ConfigCatalog configs, Path path) {
+        GlobalConfig config = new GlobalConfig();
+        configs.register(config);
+        GlobalSettingsFeature preferences =
+                new GlobalSettingsFeature(configs, config, language, path);
+        components.add(preferences);
+        return preferences;
     }
 
     private Relations registerRelations(TabPresence presence, Path path, ClientThread client,
@@ -326,16 +329,13 @@ public final class ClientBootstrap {
     }
 
     // Category: Client
-    private WebUiConfig registerWebUi(ConfigCatalog configs, ConfigCatalog featureConfigs,
-            Profiles profiles, Relations relations, HudEditorFeature hudEditor,
-            SwapBindings swapBindings, CommandRegistry commands, Path path) {
-        WebUiConfig config = new WebUiConfig();
-        configs.register(config);
-        WebUiFeature webUi = new WebUiFeature(featureConfigs, configs, profiles, relations,
-                hudEditor, swapBindings, config, commands, language, path);
-        hudEditor.setWebUiOpener(config.keybind()::get, webUi::open);
+    private WebUi registerWebUi(ConfigCatalog profileConfigs, ConfigCatalog globalConfigs,
+            Profiles profiles, Relations relations, SwapBindings swapBindings,
+            GlobalPreferences preferences, CommandRegistry commands) {
+        WebUiFeature webUi = new WebUiFeature(profileConfigs, globalConfigs, profiles, relations,
+                swapBindings, preferences, commands, language);
         components.add(webUi);
-        return config;
+        return webUi;
     }
 
     // Category: Provider
@@ -376,14 +376,20 @@ public final class ClientBootstrap {
 
     // Features
     // Category: Client
-    private void registerDiscordRpc(ConfigCatalog configs, BooleanSetting enabled) {
-        components.add(new DiscordRpcFeature(configs, enabled, DiscordIpcConnection::open));
+    private void registerDiscordRpc(ConfigCatalog globalConfigs, GlobalConfig config) {
+        components.add(new DiscordRpcFeature(globalConfigs, config, DiscordIpcConnection::open));
     }
 
-    private void registerPredictionMargins(ConfigCatalog settings, BooleanSetting enabled,
+    private void registerHudEditor(HudRegistry hudRegistry, CommandRegistry commands,
+            ConfigCatalog profileConfigs, Profiles profiles, GlobalConfig config, WebUi webUi) {
+        components.add(new HudEditorFeature(hudRegistry, commands, language, profileConfigs,
+                profiles, config.keybind()::get, webUi));
+    }
+
+    private void registerPredictionMargins(ConfigCatalog globalConfigs, GlobalConfig config,
             ClientSession session, TimerTrackingFeature timers,
             TelebowPredictionFeature prediction) {
-        components.add(new PredictionMarginsFeature(settings, enabled, session,
+        components.add(new PredictionMarginsFeature(globalConfigs, config, session,
                 timers.automaticMargins(), prediction.automaticMargin()));
     }
 

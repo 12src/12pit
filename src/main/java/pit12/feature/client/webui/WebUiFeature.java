@@ -23,54 +23,35 @@ import static pit12.runtime.languages.Languages.source;
 import java.awt.Desktop;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Path;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.InputEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.lwjgl.input.Keyboard;
-import pit12.feature.client.hudeditor.api.HudEditor;
 import pit12.feature.client.relation.api.Relations;
+import pit12.feature.client.settings.api.GlobalPreferences;
+import pit12.feature.client.webui.api.WebUi;
 import pit12.feature.combat.swap.api.SwapBindings;
 import pit12.runtime.command.CommandNode;
 import pit12.runtime.command.CommandRegistry;
 import pit12.runtime.config.ConfigCatalog;
-import pit12.runtime.config.ConfigChangeListener;
-import pit12.runtime.config.ConfigChangeSet;
 import pit12.runtime.config.profile.api.Profiles;
 import pit12.runtime.languages.Languages;
-import pit12.shared.input.Keybind;
 import pit12.shared.lifecycle.ClientLifecycle;
 
-public final class WebUiFeature implements ClientLifecycle, ConfigChangeListener {
+public final class WebUiFeature implements ClientLifecycle, WebUi {
     private static final Logger LOGGER = LogManager.getLogger(WebUiFeature.class);
-    private final Minecraft minecraft = Minecraft.getMinecraft();
-    private final WebUiConfig config;
-    private final ConfigCatalog settings;
-    private final Languages language;
-    private final HudEditor hudEditor;
     private final WebUiServer server;
-    private final WebUiEvents events;
     private final WebUiApi api;
-    private final WebUiPreferences preferences;
     private boolean started;
 
-    public WebUiFeature(ConfigCatalog catalog, ConfigCatalog settings, Profiles profiles,
-            Relations relations, HudEditor hudEditor, SwapBindings swapBindings, WebUiConfig config,
-            CommandRegistry commands, Languages language, Path path) {
-        this.settings = settings;
-        this.language = language;
-        this.config = config;
-        this.hudEditor = hudEditor;
-        preferences = new WebUiPreferences(settings, config, language, path);
-        events = new WebUiEvents();
-        api = new WebUiApi(catalog, settings, config, profiles, relations, swapBindings, language,
-                preferences, events);
+    public WebUiFeature(ConfigCatalog profileConfigs, ConfigCatalog globalConfigs,
+            Profiles profiles, Relations relations, SwapBindings swapBindings,
+            GlobalPreferences preferences, CommandRegistry commands, Languages language) {
+        WebUiEvents events = new WebUiEvents();
+        api = new WebUiApi(profileConfigs, globalConfigs, profiles, relations, swapBindings,
+                language, preferences, events);
         WebUiRoutes routes = new WebUiRoutes();
         api.register(routes);
-        server = new WebUiServer(minecraft, routes, events);
+        server = new WebUiServer(Minecraft.getMinecraft(), routes, events);
         commands.register(
                 CommandNode.command("settings", source("Open the configuration interface"))
                         .aliases("config", "clickgui").executes((sender, args) -> open()).build(),
@@ -82,51 +63,30 @@ public final class WebUiFeature implements ClientLifecycle, ConfigChangeListener
         if (started) {
             return;
         }
-        language.select(config.language().get());
-        settings.addListener(this);
-        preferences.start(() -> events.changed("/api/preferences"));
-        api.start();
         try {
             server.start();
         } catch (IOException failure) {
             LOGGER.warn("Configuration interface is unavailable", failure);
             return;
         }
-        MinecraftForge.EVENT_BUS.register(this);
+        api.start();
         started = true;
         LOGGER.info("Configuration interface available at {}", server.address());
     }
 
     @Override
     public void stop() {
-        if (started) {
-            MinecraftForge.EVENT_BUS.unregister(this);
-            started = false;
-        }
+        started = false;
         server.stop();
         api.stop();
-        settings.removeListener(this);
-        preferences.stop();
     }
 
     @Override
-    public void onConfigChanged(ConfigChangeSet changes) {
-        if (changes.affects("webui", "language")) {
-            language.select(config.language().get());
-        }
+    public boolean available() {
+        return started;
     }
 
-    @SubscribeEvent
-    public void onKeyInput(InputEvent.KeyInputEvent ignoredEvent) {
-        int key = config.keybind().get();
-        if (key == Keyboard.KEY_NONE || minecraft.currentScreen != null
-                || !Keyboard.getEventKeyState() || Keyboard.isRepeatEvent()
-                || !Keybind.matches(key, Keyboard.getEventKey())) {
-            return;
-        }
-        hudEditor.open();
-    }
-
+    @Override
     public void open() {
         if (!started) {
             return;
