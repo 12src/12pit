@@ -63,6 +63,23 @@ public final class ConfigCatalogTest {
     }
 
     @Test
+    public void directEditsInOneBatchNotifyOnceWithBothFinalValues() {
+        List<ConfigChangeSet> notifications = new ArrayList<>();
+        catalog.addListener(changes -> {
+            assertEquals(1, (int) first.limit.get());
+            assertEquals(10, (int) second.limit.get());
+            notifications.add(changes);
+        });
+        catalog.batchChanges(() -> {
+            first.limit.set(1);
+            second.limit.setClamped(11);
+        });
+        assertEquals(1, notifications.size());
+        assertTrue(notifications.get(0).affects("first", "limit"));
+        assertTrue(notifications.get(0).affects("second", "limit"));
+    }
+
+    @Test
     public void anInvalidBatchPreservesAllValuesAndSendsNoNotification() {
         first.limit.set(4);
         second.limit.set(6);

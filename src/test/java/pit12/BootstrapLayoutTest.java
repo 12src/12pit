@@ -77,7 +77,8 @@ public final class BootstrapLayoutTest {
         Map<String, Registration> registrations = new LinkedHashMap<>();
         Set<String> configTypes = new HashSet<>();
         Matcher declarations = Pattern
-                .compile("\\bprivate\\s+(\\w+)\\s+(register\\w+)\\([^{}]*\\)\\s*\\{").matcher(code);
+                .compile("\\bprivate\\s+(\\w+(?:<\\w+>)?)\\s+(register\\w+)\\([^{}]*\\)\\s*\\{")
+                .matcher(code);
         Pattern configConstructor = Pattern.compile("\\bnew\\s+(\\w+Config)\\s*\\(");
         while (declarations.find()) {
             String name = declarations.group(2);
@@ -96,6 +97,13 @@ public final class BootstrapLayoutTest {
                         || type.startsWith("pit12.feature.provider.")) {
                     assertFalse("Support features have no master switch: " + type,
                             instance.toggleable());
+                }
+                if (type.startsWith("pit12.feature.provider.")
+                        && !"void".equals(declarations.group(1))) {
+                    String result = imports.get(declarations.group(1));
+                    String api = type.substring(0, type.lastIndexOf('.')) + ".api.";
+                    assertTrue("Return a provider API from " + name,
+                            result != null && result.startsWith(api));
                 }
                 if (GlobalConfig.class.getName().equals(type)) {
                     assertNull("Global settings have no feature category", category);

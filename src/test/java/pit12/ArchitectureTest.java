@@ -31,6 +31,11 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.domain.JavaMember;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -42,6 +47,10 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.runner.RunWith;
+import pit12.runtime.config.ConfigCatalog;
+import pit12.runtime.config.ConfigOption;
+import pit12.runtime.config.FeatureConfig;
+import pit12.runtime.config.Setting;
 
 @RunWith(ArchUnitRunner.class)
 @AnalyzeClasses(packages = "pit12", importOptions = DoNotIncludeTests.class)
@@ -183,6 +192,14 @@ public final class ArchitectureTest {
                 if (sourceFeature == null) {
                     return;
                 }
+                if (sourceFeature.startsWith("provider.")) {
+                    for (JavaField field : source.getFields()) {
+                        checkProviderMember(field, field.getType(), events);
+                    }
+                    for (JavaMethod method : source.getMethods()) {
+                        checkProviderMember(method, method.getReturnType(), events);
+                    }
+                }
                 for (Dependency dependency : source.getDirectDependenciesFromSelf()) {
                     JavaClass target = dependency.getTargetClass();
                     String targetFeature = featureNameOf(target);
@@ -200,6 +217,24 @@ public final class ArchitectureTest {
                 }
             }
         };
+    }
+
+    private static void checkProviderMember(JavaMember member, JavaType type,
+            ConditionEvents events) {
+        if (!member.getModifiers().contains(JavaModifier.PUBLIC)) {
+            return;
+        }
+        // Bootstrap can pass a setting between features without a direct class dependency.
+        for (JavaClass rawType : type.getAllInvolvedRawTypes()) {
+            JavaClass value = rawType.getBaseComponentType();
+            if (value.isAssignableTo(Setting.class) || value.isAssignableTo(FeatureConfig.class)
+                    || value.isAssignableTo(ConfigOption.class)
+                    || value.isAssignableTo(ConfigCatalog.class)) {
+                events.add(SimpleConditionEvent.violated(member,
+                        "Provider exposes mutable settings: " + member.getFullName()));
+                return;
+            }
+        }
     }
 
     private static boolean mayUseFeature(String source, String target) {

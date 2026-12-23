@@ -30,7 +30,7 @@ All feature modules may use `runtime` and `shared`. When they depend on another 
 
 Client modules may depend on other client modules and ordinary features, but not providers.
 
-Providers may depend on client modules and other providers, but not ordinary features.
+Providers may depend on client modules and other providers, but not ordinary features. They expose results through their APIs, not writable settings. For example, the latency probe reports round trips in milliseconds. Each provider applies its own prediction margins, and the catalog notifies listeners once for the whole sample.
 
 Ordinary features may depend on client modules and providers, but not on other ordinary features.
 

@@ -22,6 +22,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.ClientCommandHandler;
@@ -35,7 +36,7 @@ import pit12.feature.client.denick.api.DenickAutomation;
 import pit12.feature.client.denick.api.DenickNames;
 import pit12.feature.client.discordrpc.DiscordRpcFeature;
 import pit12.feature.client.hudeditor.HudEditorFeature;
-import pit12.feature.client.prediction.PredictionMarginsFeature;
+import pit12.feature.client.latency.LatencyProbeFeature;
 import pit12.feature.client.relation.RelationFeature;
 import pit12.feature.client.relation.api.RelationLookup;
 import pit12.feature.client.relation.api.Relations;
@@ -155,6 +156,7 @@ import pit12.runtime.scoreboard.SidebarCache;
 import pit12.runtime.session.ClientSession;
 import pit12.runtime.session.ClientSessionBinding;
 import pit12.shared.concurrent.ClientThread;
+import pit12.shared.event.Listeners;
 import pit12.shared.input.MinecraftActions;
 import pit12.shared.lifecycle.ClientLifecycle;
 import pit12.shared.lifecycle.ClientShutdownBinding;
@@ -220,6 +222,8 @@ public final class ClientBootstrap {
         // Category: Client
         GlobalPreferences preferences = registerGlobalSettings(globalConfigs,
                 new File(minecraft.mcDataDir, "12pit/webui.json").toPath());
+        Listeners<IntConsumer> latencySamples =
+                registerLatencyProbe(globalConfigs, preferences.config(), session, configs);
         Relations relations = registerRelations(presence,
                 new File(minecraft.mcDataDir, "12pit/relations.json").toPath(), client, commands);
         // Category: Combat
@@ -233,15 +237,14 @@ public final class ClientBootstrap {
         DenickFeature denick = registerDenick(minecraft, configs, session, pitContext, presence,
                 playerNames, nicks, players, playerEquipment, commands,
                 new File(minecraft.mcDataDir, "12pit/denick-cache.json").toPath());
-        TelebowPredictionFeature prediction = registerTelebowPrediction(minecraft, session, configs,
-                relations, arrows, players, pitContext);
-        TimerTrackingFeature timers = registerTimerTracking(minecraft, session, configs, relations,
-                arrows, players, playerEquipment, pitContext);
+        TelebowPrediction prediction = registerTelebowPrediction(minecraft, session, configs,
+                relations, arrows, players, pitContext, latencySamples);
+        TimerTracking timers = registerTimerTracking(minecraft, session, configs, relations, arrows,
+                players, playerEquipment, pitContext, latencySamples);
         // Features
         // Category: Client
         registerDiscordRpc(globalConfigs, preferences.config());
         registerHudEditor(hudRegistry, commands, configs, profiles, preferences.config(), webUi);
-        registerPredictionMargins(globalConfigs, preferences.config(), session, timers, prediction);
         // Category: Combat
         registerAutoClicker(minecraft, configs, input);
         registerAutoSprint(configs, (AutoSprintBinding) minecraft);
@@ -308,6 +311,15 @@ public final class ClientBootstrap {
         return preferences;
     }
 
+    private Listeners<IntConsumer> registerLatencyProbe(ConfigCatalog globalConfigs,
+            GlobalConfig config, ClientSession session, ConfigCatalog profileConfigs) {
+        Listeners<IntConsumer> samples = new Listeners<>();
+        IntConsumer publish = millis -> profileConfigs
+                .batchChanges(() -> samples.notify(listener -> listener.accept(millis)));
+        components.add(new LatencyProbeFeature(globalConfigs, config, session, publish));
+        return samples;
+    }
+
     private Relations registerRelations(TabPresence presence, Path path, ClientThread client,
             CommandRegistry commands) {
         RelationFeature relations = new RelationFeature(presence, path, client, commands, language);
@@ -352,22 +364,25 @@ public final class ClientBootstrap {
         return denick;
     }
 
-    private TelebowPredictionFeature registerTelebowPrediction(Minecraft minecraft,
-            ClientSession session, ConfigCatalog configs, RelationLookup relations,
-            ArrowTracker arrows, PlayerEntityTracker players, PitContext pit) {
+    private TelebowPrediction registerTelebowPrediction(Minecraft minecraft, ClientSession session,
+            ConfigCatalog configs, RelationLookup relations, ArrowTracker arrows,
+            PlayerEntityTracker players, PitContext pit, Listeners<IntConsumer> latencySamples) {
         TelebowPredictionConfig config = new TelebowPredictionConfig();
         configs.register(config);
+        latencySamples.add(config::applyLatency);
         TelebowPredictionFeature prediction = new TelebowPredictionFeature(minecraft, session,
                 configs, config, relations, arrows, players, pit);
         components.add(prediction);
         return prediction;
     }
 
-    private TimerTrackingFeature registerTimerTracking(Minecraft minecraft, ClientSession session,
+    private TimerTracking registerTimerTracking(Minecraft minecraft, ClientSession session,
             ConfigCatalog configs, RelationLookup relations, ArrowTracker arrows,
-            PlayerEntityTracker players, PlayerEquipmentAccess equipment, PitContext pit) {
+            PlayerEntityTracker players, PlayerEquipmentAccess equipment, PitContext pit,
+            Listeners<IntConsumer> latencySamples) {
         TimerTrackingConfig config = new TimerTrackingConfig();
         configs.register(config);
+        latencySamples.add(config::applyLatency);
         TimerTrackingFeature timers = new TimerTrackingFeature(minecraft, session, configs, config,
                 relations, arrows, players, equipment, pit);
         components.add(timers);
@@ -384,13 +399,6 @@ public final class ClientBootstrap {
             ConfigCatalog profileConfigs, Profiles profiles, GlobalConfig config, WebUi webUi) {
         components.add(new HudEditorFeature(hudRegistry, commands, language, profileConfigs,
                 profiles, config.keybind()::get, webUi));
-    }
-
-    private void registerPredictionMargins(ConfigCatalog globalConfigs, GlobalConfig config,
-            ClientSession session, TimerTrackingFeature timers,
-            TelebowPredictionFeature prediction) {
-        components.add(new PredictionMarginsFeature(globalConfigs, config, session,
-                timers.automaticMargins(), prediction.automaticMargin()));
     }
 
     // Category: Combat

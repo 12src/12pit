@@ -16,8 +16,9 @@
  * You should have received a copy of the GNU General Public License
  * along with 12pit. If not, see <https://www.gnu.org/licenses/>.
  */
-package pit12.feature.client.prediction;
+package pit12.feature.client.latency;
 
+import java.util.function.IntConsumer;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
@@ -32,15 +33,13 @@ import pit12.feature.client.settings.api.GlobalConfig;
 import pit12.runtime.config.ConfigCatalog;
 import pit12.runtime.config.ConfigChangeListener;
 import pit12.runtime.config.ConfigChangeSet;
-import pit12.runtime.config.IntegerSetting;
 import pit12.runtime.session.ClientSession;
 import pit12.shared.lifecycle.ClientLifecycle;
 
-public final class PredictionMarginsFeature implements ClientLifecycle, ConfigChangeListener {
+public final class LatencyProbeFeature implements ClientLifecycle, ConfigChangeListener {
     private final ConfigCatalog globalConfigs;
     private final GlobalConfig config;
-    private final IntegerSetting[] timerMargins;
-    private final IntegerSetting telebowMargin;
+    private final IntConsumer onSample;
     private final ClientSession session;
     private final Runnable sessionChanged = this::schedule;
     private NetworkManager network;
@@ -51,12 +50,11 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
     private int lastAttempt;
     private boolean started;
 
-    public PredictionMarginsFeature(ConfigCatalog globalConfigs, GlobalConfig config,
-            ClientSession session, IntegerSetting[] timerMargins, IntegerSetting telebowMargin) {
+    public LatencyProbeFeature(ConfigCatalog globalConfigs, GlobalConfig config,
+            ClientSession session, IntConsumer onSample) {
         this.globalConfigs = globalConfigs;
         this.config = config;
-        this.timerMargins = timerMargins;
-        this.telebowMargin = telebowMargin;
+        this.onSample = onSample;
         this.session = session;
     }
 
@@ -99,7 +97,7 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
     private void cancel() {
         MinecraftForge.EVENT_BUS.unregister(this);
         if (network != null) {
-            ((PredictionProbeBinding) network).bindPredictionProbe(null);
+            ((LatencyProbeBinding) network).bindLatencyProbe(null);
             network = null;
         }
         probe = null;
@@ -115,17 +113,14 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
         }
         long now = System.nanoTime();
         if (probe != null && probe.interrupted) {
-            ((PredictionProbeBinding) network).bindPredictionProbe(null);
+            ((LatencyProbeBinding) network).bindLatencyProbe(null);
             probe = null;
         }
         if (probe != null && probe.receivedAt != 0 && probe.receivedAt <= expiresAt) {
             int roundTripMillis =
                     (int) ((probe.receivedAt - probe.sentAt + 49_999_999L) / 50_000_000L) * 50;
             cancel();
-            int margin = roundTripMillis / 2;
-            for (IntegerSetting target : timerMargins)
-                setMargin(target, margin);
-            setMargin(telebowMargin, margin);
+            onSample.accept(roundTripMillis);
             return;
         }
         if (now >= expiresAt) {
@@ -141,7 +136,7 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
         if (network == null) {
             NetHandlerPlayClient connection = session.connection();
             NetworkManager manager = connection.getNetworkManager();
-            if (!(manager instanceof PredictionProbeBinding) || !manager.isChannelOpen()) {
+            if (!(manager instanceof LatencyProbeBinding) || !manager.isChannelOpen()) {
                 cancel();
                 return;
             }
@@ -149,13 +144,9 @@ public final class PredictionMarginsFeature implements ClientLifecycle, ConfigCh
         }
         if (probe == null) {
             probe = new Probe();
-            ((PredictionProbeBinding) network).bindPredictionProbe(probe);
+            ((LatencyProbeBinding) network).bindLatencyProbe(probe);
         }
         session.connection().addToSendQueue(probe.request);
-    }
-
-    private static void setMargin(IntegerSetting target, int millis) {
-        target.set(Math.max(target.minimum(), Math.min(target.maximum(), millis)));
     }
 
     /** Timing state shared by the client and network threads. */
