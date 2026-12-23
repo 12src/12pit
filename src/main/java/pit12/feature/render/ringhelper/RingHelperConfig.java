@@ -22,7 +22,7 @@ import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ColorSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class RingHelperConfig extends FeatureConfig {
@@ -31,7 +31,7 @@ public final class RingHelperConfig extends FeatureConfig {
     private final ColorSetting color;
 
     public RingHelperConfig() {
-        super("ringhelper", source("Ring Helper"), ConfigCategory.RENDER,
+        super("ringhelper", source("Ring Helper"), FeatureCategory.RENDER,
                 source("Highlights gaps above the middle ring."));
         holdingBlocksOnly =
                 booleanSetting("holding_blocks_only", source("Only while holding blocks"),

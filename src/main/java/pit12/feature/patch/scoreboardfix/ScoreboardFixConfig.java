@@ -20,12 +20,12 @@ package pit12.feature.patch.scoreboardfix;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class ScoreboardFixConfig extends FeatureConfig {
     public ScoreboardFixConfig() {
-        super("scoreboardfix", source("Scoreboard Fix"), ConfigCategory.PATCH,
+        super("scoreboardfix", source("Scoreboard Fix"), FeatureCategory.PATCH,
                 source("Fixes crashes that can occur during scoreboard updates."));
     }
 }

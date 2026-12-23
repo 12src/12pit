@@ -41,7 +41,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pit12.platform.oneconfig.OneConfigAdapter;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 
 @Pseudo
 @Mixin(targets = "cc.polyfrost.oneconfig.gui.pages.ModsPage", remap = false)
@@ -68,7 +68,7 @@ public abstract class ModsPageMixin {
         pit12$featureCategories = new LinkedHashMap<>();
         modCategories.subList(1, modCategories.size()).clear();
         for (Mod mod : ConfigCore.subMods.get(parent)) {
-            ConfigCategory category = ((OneConfigAdapter.View) mod.config).feature.category();
+            FeatureCategory category = ((OneConfigAdapter.View) mod.config).feature.category();
             if (category == null || pit12$featureCategories.containsKey(category.id())) {
                 continue;
             }
@@ -113,7 +113,7 @@ public abstract class ModsPageMixin {
             callback.setReturnValue(true);
             return;
         }
-        ConfigCategory category =
+        FeatureCategory category =
                 ((OneConfigAdapter.View) card.getModData().config).feature.category();
         BasicButton button = category == null ? null : pit12$featureCategories.get(category.id());
         callback.setReturnValue(button != null && button.isToggled());

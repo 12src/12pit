@@ -20,7 +20,7 @@ package pit12.feature.render.gamma;
 
 import static pit12.runtime.languages.Languages.source;
 
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.IntegerSetting;
 
@@ -28,7 +28,8 @@ public final class GammaConfig extends FeatureConfig {
     private final IntegerSetting gamma;
 
     public GammaConfig() {
-        super("gamma", source("Gamma"), ConfigCategory.RENDER, source("Adjusts world brightness."));
+        super("gamma", source("Gamma"), FeatureCategory.RENDER,
+                source("Adjusts world brightness."));
         gamma = integerSliderSetting("gamma", source("Gamma value"),
                 source("Higher values make dark areas brighter."), 100, 0, 100, 1);
     }

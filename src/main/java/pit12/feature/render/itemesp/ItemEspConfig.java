@@ -22,7 +22,7 @@ import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ColorSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class ItemEspConfig extends FeatureConfig {
@@ -33,7 +33,7 @@ public final class ItemEspConfig extends FeatureConfig {
     private final ColorSetting goldColor;
 
     public ItemEspConfig() {
-        super("itemesp", source("Item ESP"), ConfigCategory.RENDER,
+        super("itemesp", source("Item ESP"), FeatureCategory.RENDER,
                 source("Shows dropped raffle tickets and gold ingots through blocks."));
         section("raffle_tickets", source("Raffle tickets"));
         showRaffle = booleanSetting("show_raffle", source("Show raffle tickets"),

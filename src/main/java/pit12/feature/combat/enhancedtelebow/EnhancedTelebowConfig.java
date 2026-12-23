@@ -21,7 +21,7 @@ package pit12.feature.combat.enhancedtelebow;
 import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class EnhancedTelebowConfig extends FeatureConfig {
@@ -29,7 +29,7 @@ public final class EnhancedTelebowConfig extends FeatureConfig {
     final BooleanSetting sneakOnRelease;
 
     public EnhancedTelebowConfig() {
-        super("enhanced_telebow", source("Enhanced Telebow"), ConfigCategory.COMBAT,
+        super("enhanced_telebow", source("Enhanced Telebow"), FeatureCategory.COMBAT,
                 source("Some enhancements to the Telebow."), true, false);
         keepAim = booleanSetting("keep_aim", source("Keep aim on teleport"),
                 source("Keeps your aim when you teleport."), true);

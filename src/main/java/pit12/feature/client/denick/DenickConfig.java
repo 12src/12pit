@@ -21,14 +21,14 @@ package pit12.feature.client.denick;
 import static pit12.runtime.languages.Languages.source;
 
 import pit12.runtime.config.BooleanSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 
 public final class DenickConfig extends FeatureConfig {
     final BooleanSetting nickMarker;
 
     public DenickConfig() {
-        super("denick", "Denick", ConfigCategory.PROVIDER,
+        super("denick", "Denick", FeatureCategory.PROVIDER,
                 source("Looks up nicked players' real names."), false);
         nickMarker = booleanSetting("nick_marker", source("Show nick marker"),
                 source("Adds N to nicked players' names in Tab."), true);

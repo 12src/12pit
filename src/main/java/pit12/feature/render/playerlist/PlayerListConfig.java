@@ -25,7 +25,7 @@ import java.util.Map;
 import org.lwjgl.input.Keyboard;
 import pit12.runtime.config.BooleanSetting;
 import pit12.runtime.config.ChoiceSetting;
-import pit12.runtime.config.ConfigCategory;
+import pit12.runtime.config.FeatureCategory;
 import pit12.runtime.config.FeatureConfig;
 import pit12.runtime.config.HudAnchor;
 import pit12.runtime.config.HudConfig;
@@ -57,9 +57,9 @@ public final class PlayerListConfig extends FeatureConfig {
     private final HudConfig hud;
 
     public PlayerListConfig() {
-        super("playerlist", source("Player List HUD"), ConfigCategory.RENDER,
+        super("playerlist", source("Player List HUD"), FeatureCategory.RENDER,
                 source("Shows players in groups on your HUD."));
-        category("display", source("Display"));
+        subcategory("display", source("Display"));
         hud = hudConfig("player_list", HudAnchor.TOP_LEFT, 6, 6, true);
         for (PlayerListGroup group : PlayerListGroup.values()) {
             hudGroups.put(group, hudGroupConfig("player_list", group.id(),
@@ -92,7 +92,7 @@ public final class PlayerListConfig extends FeatureConfig {
         realNamesKey = keybindSetting("real_names_key", source("Real names key"),
                 source("Hold to show nicked players' real names found by Denick."),
                 Keyboard.KEY_TAB);
-        category("groups", source("Groups"));
+        subcategory("groups", source("Groups"));
         showGroupName = booleanSetting("show_group_name", source("Show group names"),
                 source("Shows the name above each group."), true);
         showFriend = booleanSetting("show_friend", source("Show Friend group"),
